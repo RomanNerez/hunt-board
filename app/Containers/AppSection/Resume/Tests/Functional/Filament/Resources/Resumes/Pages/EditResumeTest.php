@@ -57,6 +57,27 @@ final class EditResumeTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testSavesAndRestoresFormattedSummary(): void
+    {
+        $resume = Resume::factory()->createOne(['user_id' => $this->user->id, 'summary' => null]);
+        $summary = '<p>Пишу на <strong>Laravel</strong></p><ul><li><p>API</p></li><li><p>Filament</p></li></ul>';
+
+        Livewire::test(EditResume::class, ['record' => $resume->id])
+            ->fillForm(['summary' => $summary])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $saved = (string) $resume->refresh()->summary;
+        $this->assertStringContainsString('<strong>Laravel</strong>', $saved);
+        $this->assertStringContainsString('<ul>', $saved);
+
+        Livewire::test(EditResume::class, ['record' => $resume->id])
+            ->assertSchemaStateSet(['summary' => $saved]);
+    }
+
+    /**
+     * @return void
+     */
     public function testChangesLocaleToUkrainian(): void
     {
         $resume = Resume::factory()->createOne(['user_id' => $this->user->id]);

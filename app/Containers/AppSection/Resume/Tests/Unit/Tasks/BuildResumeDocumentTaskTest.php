@@ -36,7 +36,7 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
             'first_name' => 'Roman',
             'last_name' => 'Nerez',
             'headline' => 'PHP Developer',
-            'summary' => '  Розробляю вебзастосунки.  ',
+            'summary' => '<p>Розробляю на <strong>Laravel</strong></p><ul><li><p>API</p></li></ul>',
         ]);
 
         $document = $this->build($resume);
@@ -44,8 +44,20 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
         $this->assertSame(ResumeLocale::English, $document->locale);
         $this->assertSame('Roman Nerez', $document->fullName);
         $this->assertSame('PHP Developer', $document->headline);
-        $this->assertSame('Розробляю вебзастосунки.', $document->summary);
+        $this->assertNotNull($document->summaryHtml);
+        $this->assertStringContainsString('<strong>Laravel</strong>', $document->summaryHtml);
+        $this->assertStringContainsString('<li><p>API</p></li>', $document->summaryHtml);
         $this->assertSame('Roman_Nerez_CV_EN.pdf', $document->fileName);
+    }
+
+    /**
+     * @return void
+     */
+    public function testSummaryWithoutTextIsNull(): void
+    {
+        $resume = Resume::factory()->createOne(['summary' => '<p></p>']);
+
+        $this->assertNull($this->build($resume)->summaryHtml);
     }
 
     /**
@@ -59,7 +71,7 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
 
         $this->assertSame('Roman Nerez', $document->fullName);
         $this->assertNull($document->headline);
-        $this->assertNull($document->summary);
+        $this->assertNull($document->summaryHtml);
         $this->assertSame([], $document->links);
         $this->assertSame([], $document->skills);
         $this->assertSame([], $document->experiences);
@@ -262,17 +274,28 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
     /**
      * @return void
      */
-    public function testLanguageLineUsesCustomLabelOrLevelInResumeLocale(): void
+    public function testLanguageLevelUsesCustomLabelOrLevelInResumeLocaleAndSkipsLanguagesWithoutLevel(): void
     {
         $resume = Resume::factory()->createOne();
         ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'English', 'level' => ResumeLanguageLevel::B2, 'level_label' => 'Fluent', 'sort_order' => 0]);
-        ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Ukrainian', 'level' => ResumeLanguageLevel::Native, 'level_label' => null, 'sort_order' => 1]);
-        ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Polish', 'level' => null, 'level_label' => null, 'sort_order' => 2]);
+        ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Polish', 'level' => null, 'level_label' => ' ', 'sort_order' => 1]);
+        ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Ukrainian', 'level' => ResumeLanguageLevel::Native, 'level_label' => null, 'sort_order' => 2]);
 
         $this->assertSame(
-            ['English (Fluent)', 'Ukrainian (Native)', 'Polish'],
-            array_map(static fn (ResumeDocumentLanguage $language): string => $language->line, $this->build($resume)->languages),
+            [['English', 'Fluent'], ['Ukrainian', 'Native']],
+            array_map(static fn (ResumeDocumentLanguage $language): array => [$language->language, $language->level], $this->build($resume)->languages),
         );
+    }
+
+    /**
+     * @return void
+     */
+    public function testLanguagesWithoutLevelLeaveNoLanguages(): void
+    {
+        $resume = Resume::factory()->createOne();
+        ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Polish', 'level' => null, 'level_label' => null]);
+
+        $this->assertSame([], $this->build($resume)->languages);
     }
 
     /**

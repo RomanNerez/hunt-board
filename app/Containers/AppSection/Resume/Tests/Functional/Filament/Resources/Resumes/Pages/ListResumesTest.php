@@ -55,6 +55,21 @@ final class ListResumesTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testCardRendersFormattedSummary(): void
+    {
+        Resume::factory()->createOne([
+            'user_id' => $this->user->id,
+            'summary' => '<p>Пишу на <strong>Laravel</strong></p>',
+        ]);
+
+        Livewire::test(ListResumes::class)
+            ->assertSeeHtml('<strong>Laravel</strong>')
+            ->assertDontSee('&lt;strong&gt;', false);
+    }
+
+    /**
+     * @return void
+     */
     public function testRecentlyUpdatedResumeComesFirst(): void
     {
         $older = Resume::factory()->createOne(['user_id' => $this->user->id, 'updated_at' => '2026-11-01 10:00:00']);

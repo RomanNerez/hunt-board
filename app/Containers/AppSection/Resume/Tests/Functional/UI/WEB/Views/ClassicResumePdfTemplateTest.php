@@ -25,7 +25,7 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
             locale: ResumeLocale::English,
             fullName: 'Roman Nerez',
             headline: 'PHP Developer',
-            summary: 'Building web applications.',
+            summaryHtml: '<p>Building <strong>web</strong> applications.</p><ul><li><p>APIs</p></li></ul>',
             skills: [
                 new ResumeDocumentSkill('Backend', ['PHP', 'Laravel']),
                 new ResumeDocumentSkill(null, ['Git', 'Docker']),
@@ -42,7 +42,7 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
                 new ResumeDocumentExperience('Junior Developer', 'Grammarly', 'Mar 2021 – Dec 2023', null, null, []),
             ],
             educations: [new ResumeDocumentEducation('KPI', 'Bachelor, Computer Science', '2015 – 2019', '<p>With honours</p>')],
-            languages: [new ResumeDocumentLanguage('English (Fluent)'), new ResumeDocumentLanguage('Ukrainian (Native)')],
+            languages: [new ResumeDocumentLanguage('English', 'Fluent'), new ResumeDocumentLanguage('Ukrainian', 'Native')],
             fileName: 'Roman_Nerez_CV_EN.pdf',
         ));
 
@@ -56,12 +56,12 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
             'PHP Developer',
             'GitHub',
             'Summary',
-            'Building web applications.',
+            '<div class="summary"><p>Building <strong>web</strong> applications.</p><ul><li><p>APIs</p></li></ul></div>',
             'Skills',
-            '<th class="skills__category" scope="row">Backend:</th>',
-            '<td class="skills__stack">PHP, Laravel</td>',
-            '<th class="skills__category" scope="row"></th>',
-            '<td class="skills__stack">Git, Docker</td>',
+            '<th class="pairs__label" scope="row">Backend:</th>',
+            '<td class="pairs__value">PHP, Laravel</td>',
+            '<th class="pairs__label" scope="row"></th>',
+            '<td class="pairs__value">Git, Docker</td>',
             'Work Experience',
             '<span class="card__role">Senior Full Stack Developer</span>',
             '<span class="card__separator">|</span>',
@@ -82,10 +82,14 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
             'Bachelor, Computer Science (2015 – 2019)',
             '<p>With honours</p>',
             'Languages',
-            'English (Fluent)',
-            'Ukrainian (Native)',
+            '<th class="pairs__label" scope="row">English:</th>',
+            '<td class="pairs__value">Fluent</td>',
+            '<th class="pairs__label" scope="row">Ukrainian:</th>',
+            '<td class="pairs__value">Native</td>',
         ], $html);
         $body = $this->body($html);
+        $this->assertStringNotContainsString('&lt;strong&gt;', $body);
+        $this->assertStringNotContainsString('<ul class="languages">', $body);
         $this->assertSame(1, substr_count($body, 'Tech Stack:'));
         $this->assertSame(1, substr_count($body, 'Role:'));
         $this->assertSame(1, substr_count($body, 'class="card__meta"'));
@@ -103,7 +107,7 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
             locale: ResumeLocale::Ukrainian,
             fullName: 'Роман Нерез',
             headline: null,
-            summary: null,
+            summaryHtml: null,
             skills: [],
             links: [],
             experiences: [],
@@ -115,7 +119,7 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
         $this->assertStringContainsString('<html lang="uk">', $html);
         $this->assertStringContainsString('Роман Нерез', $html);
 
-        foreach (['header__headline', 'header__links', 'summary', 'section', 'Про мене', 'Навички', 'skills', 'Досвід роботи', 'Освіта', 'Мови', 'Work Experience'] as $absent) {
+        foreach (['header__headline', 'header__links', 'summary', 'section', 'Про мене', 'Навички', 'pairs', 'Досвід роботи', 'Освіта', 'Мови', 'Work Experience'] as $absent) {
             $this->assertStringNotContainsString($absent, $this->body($html));
         }
     }
@@ -129,18 +133,18 @@ final class ClassicResumePdfTemplateTest extends FunctionalTestCase
             locale: ResumeLocale::Ukrainian,
             fullName: 'Роман Нерез',
             headline: null,
-            summary: 'Пишу код.',
+            summaryHtml: '<p>Пишу код.</p>',
             skills: [new ResumeDocumentSkill(null, ['Git', 'Docker'])],
             links: [],
             experiences: [new ResumeDocumentExperience('Розробник', 'MacPaw', 'Січ 2024 – Дотепер', null, null, [
                 new ResumeDocumentProject('Equally', 'Tech Lead', null, ['PHP']),
             ])],
             educations: [new ResumeDocumentEducation('КПІ', null, null, null)],
-            languages: [new ResumeDocumentLanguage('Англійська (B2 Вище середнього)')],
+            languages: [new ResumeDocumentLanguage('Англійська', 'B2 Вище середнього')],
             fileName: 'Roman_Nerez_CV_UA.pdf',
         ));
 
-        $this->assertSeeInOrder(['Про мене', 'Пишу код.', 'Навички', '<th class="skills__category" scope="row"></th>', '<td class="skills__stack">Git, Docker</td>', 'Досвід роботи', 'Січ 2024 – Дотепер', 'Equally', 'Роль:</strong> Tech Lead', 'Технології:</strong> PHP', 'Освіта', 'КПІ', 'Мови', 'Англійська (B2 Вище середнього)'], $html);
+        $this->assertSeeInOrder(['Про мене', 'Пишу код.', 'Навички', '<th class="pairs__label" scope="row"></th>', '<td class="pairs__value">Git, Docker</td>', 'Досвід роботи', 'Січ 2024 – Дотепер', 'Equally', 'Роль:</strong> Tech Lead', 'Технології:</strong> PHP', 'Освіта', 'КПІ', 'Мови', '<th class="pairs__label" scope="row">Англійська:</th>', '<td class="pairs__value">B2 Вище середнього</td>'], $html);
         $this->assertStringNotContainsString('education__meta', $this->body($html));
     }
 

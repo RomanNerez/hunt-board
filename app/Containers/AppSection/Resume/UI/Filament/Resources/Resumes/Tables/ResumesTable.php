@@ -50,6 +50,7 @@ final class ResumesTable
                         ->color('gray'),
                     TextColumn::make('summary')
                         ->label('Короткий опис')
+                        ->html()
                         ->wrap(),
                 ])->space(2),
             ])

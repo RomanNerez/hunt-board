@@ -47,7 +47,7 @@ final class BuildResumeDocumentTask extends ParentTask
             locale: $locale,
             fullName: trim("{$resume->first_name} {$resume->last_name}"),
             headline: $this->filled($resume->headline),
-            summary: $this->filled($resume->summary),
+            summaryHtml: $this->html($resume->summary),
             skills: $this->skills($resume->skills),
             links: $this->links($resume->links),
             experiences: $this->experiences($resume->experiences, $locale),
@@ -206,8 +206,13 @@ final class BuildResumeDocumentTask extends ParentTask
 
             $level = $this->filled($language->level_label) ?? $language->level?->pdfLabel($locale);
 
+            if (null === $level) {
+                continue;
+            }
+
             $items[] = new ResumeDocumentLanguage(
-                line: null === $level ? $language->language : "{$language->language} ({$level})",
+                language: $language->language,
+                level: $level,
             );
         }
 

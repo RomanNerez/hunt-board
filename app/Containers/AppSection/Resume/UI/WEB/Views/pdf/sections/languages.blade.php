@@ -1,10 +1,13 @@
 @if ([] !== $resume->languages)
     <section class="section">
         <h2 class="section__title">{{ $t('sections.languages') }}</h2>
-        <ul class="languages">
+        <table class="pairs">
             @foreach ($resume->languages as $language)
-                <li>{{ $language->line }}</li>
+                <tr>
+                    <th class="pairs__label" scope="row">{{ $language->language }}:</th>
+                    <td class="pairs__value">{{ $language->level }}</td>
+                </tr>
             @endforeach
-        </ul>
+        </table>
     </section>
 @endif

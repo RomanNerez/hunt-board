@@ -7,10 +7,12 @@ use App\Ship\Parents\Values\Value as ParentValue;
 final readonly class ResumeDocumentLanguage extends ParentValue
 {
     /**
-     * @param string $line
+     * @param string $language
+     * @param string $level
      */
     public function __construct(
-        public string $line,
+        public string $language,
+        public string $level,
     ) {
     }
 }
