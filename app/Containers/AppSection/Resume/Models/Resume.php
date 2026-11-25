@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Collection<int, ResumeExperience> $experiences
  * @property Collection<int, ResumeEducation> $educations
  * @property Collection<int, ResumeLanguage> $languages
+ * @property Collection<int, ResumeSkill> $skills
  *
  * @method static ResumeFactory<self> factory(int|null $count = null, array<string, mixed> $state = [])
  */
@@ -92,5 +93,13 @@ final class Resume extends ParentModel
     public function languages(): HasMany
     {
         return $this->hasMany(ResumeLanguage::class)->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasMany<ResumeSkill, $this>
+     */
+    public function skills(): HasMany
+    {
+        return $this->hasMany(ResumeSkill::class)->orderBy('sort_order');
     }
 }

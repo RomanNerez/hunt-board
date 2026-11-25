@@ -222,6 +222,30 @@
         font-size: 10pt;
     }
 
+    .skills {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .skills tr {
+        break-inside: avoid;
+    }
+
+    .skills__category,
+    .skills__stack {
+        padding: 0 0 1.5mm;
+        text-align: left;
+        vertical-align: top;
+    }
+
+    .skills__category {
+        width: 1%;
+        padding-right: 8mm;
+        color: #334155;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
     .languages {
         margin: 0;
         padding-left: 5mm;

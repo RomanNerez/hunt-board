@@ -8,6 +8,7 @@ use App\Containers\AppSection\Resume\Tasks\ReplaceResumeEducationsTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeExperiencesTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeLanguagesTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeLinksTask;
+use App\Containers\AppSection\Resume\Tasks\ReplaceResumeSkillsTask;
 use App\Containers\AppSection\Resume\Tasks\UpdateResumeTask;
 use App\Containers\AppSection\Stack\Tasks\SyncStacksTask;
 use App\Ship\Parents\Actions\Action as ParentAction;
@@ -24,6 +25,7 @@ final class UpdateResumeAction extends ParentAction
      * @param SyncStacksTask $syncStacksTask
      * @param ReplaceResumeEducationsTask $replaceResumeEducationsTask
      * @param ReplaceResumeLanguagesTask $replaceResumeLanguagesTask
+     * @param ReplaceResumeSkillsTask $replaceResumeSkillsTask
      */
     public function __construct(
         private readonly UpdateResumeTask $updateResumeTask,
@@ -33,6 +35,7 @@ final class UpdateResumeAction extends ParentAction
         private readonly SyncStacksTask $syncStacksTask,
         private readonly ReplaceResumeEducationsTask $replaceResumeEducationsTask,
         private readonly ReplaceResumeLanguagesTask $replaceResumeLanguagesTask,
+        private readonly ReplaceResumeSkillsTask $replaceResumeSkillsTask,
     ) {
     }
 
@@ -66,7 +69,12 @@ final class UpdateResumeAction extends ParentAction
         /** @var list<array<string, mixed>> $languages */
         $languages = Arr::pull($data, 'languages') ?? [];
 
-        return DB::transaction(function () use ($id, $data, $hasLinks, $links, $hasExperiences, $experiences, $hasEducations, $educations, $hasLanguages, $languages): Resume {
+        $hasSkills = array_key_exists('skills', $data);
+
+        /** @var list<array<string, mixed>> $skills */
+        $skills = Arr::pull($data, 'skills') ?? [];
+
+        return DB::transaction(function () use ($id, $data, $hasLinks, $links, $hasExperiences, $experiences, $hasEducations, $educations, $hasLanguages, $languages, $hasSkills, $skills): Resume {
             $resume = $this->updateResumeTask->run($id, $data);
 
             if ($hasLinks) {
@@ -83,6 +91,10 @@ final class UpdateResumeAction extends ParentAction
 
             if ($hasLanguages) {
                 $this->replaceResumeLanguagesTask->run($resume, $languages);
+            }
+
+            if ($hasSkills) {
+                $this->replaceSkills($resume, $skills);
             }
 
             return $resume;
@@ -108,6 +120,19 @@ final class UpdateResumeAction extends ParentAction
             foreach ($projects as $index => $project) {
                 $this->syncStacksTask->run($project, $projectsData[$index]['stacks'] ?? []);
             }
+        }
+    }
+
+    /**
+     * @param Resume $resume
+     * @param list<array<string, mixed>> $skills
+     *
+     * @return void
+     */
+    private function replaceSkills(Resume $resume, array $skills): void
+    {
+        foreach ($this->replaceResumeSkillsTask->run($resume, $skills) as $position => $skill) {
+            $this->syncStacksTask->run($skill, $skills[$position]['stacks'] ?? []);
         }
     }
 }

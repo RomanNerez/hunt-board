@@ -11,6 +11,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperience;
 use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
+use App\Containers\AppSection\Resume\Models\ResumeSkill;
 use App\Containers\AppSection\Resume\Tasks\BuildResumeDocumentTask;
 use App\Containers\AppSection\Resume\Tasks\FindUserResumeTask;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
@@ -19,6 +20,7 @@ use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentExperience;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentLanguage;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentLink;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentProject;
+use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentSkill;
 use App\Containers\AppSection\Stack\Models\Stack;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -59,6 +61,7 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
         $this->assertNull($document->headline);
         $this->assertNull($document->summary);
         $this->assertSame([], $document->links);
+        $this->assertSame([], $document->skills);
         $this->assertSame([], $document->experiences);
         $this->assertSame([], $document->educations);
         $this->assertSame([], $document->languages);
@@ -176,6 +179,29 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
         $this->assertNull($second->role);
         $this->assertNull($second->descriptionHtml);
         $this->assertSame([], $second->stack);
+    }
+
+    /**
+     * @return void
+     */
+    public function testVisibleSkillsKeepOrderAndStackNamesAndBlankCategoryBecomesNull(): void
+    {
+        $php = Stack::factory()->createOne(['name' => 'PHP']);
+        $laravel = Stack::factory()->createOne(['name' => 'Laravel']);
+        $git = Stack::factory()->createOne(['name' => 'Git']);
+        $resume = Resume::factory()->createOne();
+        $tools = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'category' => '  ', 'sort_order' => 1]);
+        $tools->stacks()->attach($git->id, ['sort' => 0]);
+        $soft = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'category' => 'Soft skills', 'sort_order' => 2, 'is_visible' => false]);
+        $soft->stacks()->attach($git->id, ['sort' => 0]);
+        ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'category' => 'Empty', 'sort_order' => 3]);
+        $backend = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'category' => ' Backend ', 'sort_order' => 0]);
+        $backend->stacks()->attach([$laravel->id => ['sort' => 0], $php->id => ['sort' => 1]]);
+
+        $skills = $this->build($resume)->skills;
+
+        $this->assertSame(['Backend', null], array_map(static fn (ResumeDocumentSkill $skill): string|null => $skill->category, $skills));
+        $this->assertSame([['Laravel', 'PHP'], ['Git']], array_map(static fn (ResumeDocumentSkill $skill): array => $skill->stack, $skills));
     }
 
     /**

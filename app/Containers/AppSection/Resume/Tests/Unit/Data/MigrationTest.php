@@ -8,6 +8,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperience;
 use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
+use App\Containers\AppSection\Resume\Models\ResumeSkill;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\User\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -237,6 +238,41 @@ final class MigrationTest extends UnitTestCase
 
         $this->assertModelMissing($first);
         $this->assertModelMissing($second);
+    }
+
+    /**
+     * @return void
+     */
+    public function testResumeSkillsTableHasExpectedColumns(): void
+    {
+        $this->assertDatabaseTable('resume_skills', [
+            'id' => 'int8',
+            'resume_id' => 'int8',
+            'category' => 'varchar',
+            'sort_order' => 'int4',
+            'is_visible' => 'bool',
+            'created_at' => 'timestamp',
+            'updated_at' => 'timestamp',
+        ]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testSkillsAreOrderedAndDeletedWithResume(): void
+    {
+        $resume = Resume::factory()->createOne();
+        $second = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'sort_order' => 1]);
+        $first = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'sort_order' => 0]);
+        $other = ResumeSkill::factory()->createOne();
+
+        $this->assertSame([$first->id, $second->id], $resume->skills()->pluck('id')->all());
+
+        $resume->delete();
+
+        $this->assertModelMissing($first);
+        $this->assertModelMissing($second);
+        $this->assertModelExists($other);
     }
 
     /**

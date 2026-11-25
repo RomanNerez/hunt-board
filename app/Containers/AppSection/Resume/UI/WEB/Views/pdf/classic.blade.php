@@ -13,6 +13,7 @@
 
 <main class="content">
     @include('appSection@resume::pdf.sections.summary')
+    @include('appSection@resume::pdf.sections.skills')
     @include('appSection@resume::pdf.sections.experience')
     @include('appSection@resume::pdf.sections.education')
     @include('appSection@resume::pdf.sections.languages')

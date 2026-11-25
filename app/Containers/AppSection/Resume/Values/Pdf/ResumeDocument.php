@@ -12,6 +12,7 @@ final readonly class ResumeDocument extends ParentValue
      * @param string $fullName
      * @param string|null $headline
      * @param string|null $summary
+     * @param list<ResumeDocumentSkill> $skills
      * @param list<ResumeDocumentLink> $links
      * @param list<ResumeDocumentExperience> $experiences
      * @param list<ResumeDocumentEducation> $educations
@@ -23,6 +24,7 @@ final readonly class ResumeDocument extends ParentValue
         public string $fullName,
         public string|null $headline,
         public string|null $summary,
+        public array $skills,
         public array $links,
         public array $experiences,
         public array $educations,

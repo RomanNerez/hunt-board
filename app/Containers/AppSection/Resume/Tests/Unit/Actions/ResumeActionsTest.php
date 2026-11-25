@@ -12,6 +12,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperience;
 use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
+use App\Containers\AppSection\Resume\Models\ResumeSkill;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\Stack\Models\Stack;
 use App\Containers\AppSection\User\Models\User;
@@ -414,5 +415,118 @@ final class ResumeActionsTest extends UnitTestCase
         }
 
         $this->assertSame('Старе', $resume->refresh()->first_name);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateStoresSkillsWithStacksInOrder(): void
+    {
+        $php = Stack::factory()->createOne();
+        $laravel = Stack::factory()->createOne();
+        $postgres = Stack::factory()->createOne();
+        $user = User::factory()->createOne();
+
+        $resume = app(CreateResumeAction::class)->run($user->id, [
+            'first_name' => 'Роман',
+            'last_name' => 'Нерез',
+            'skills' => [
+                ['category' => 'Backend', 'stacks' => [$php->id, $laravel->id]],
+                ['category' => 'Бази даних', 'stacks' => [$postgres->id]],
+            ],
+        ]);
+
+        $skills = $resume->skills()->with('stacks')->get();
+
+        $this->assertSame(['Backend', 'Бази даних'], $skills->pluck('category')->all());
+        $this->assertSame([$php->id, $laravel->id], $skills[0]->stacks->modelKeys());
+        $this->assertSame([$postgres->id], $skills[1]->stacks->modelKeys());
+    }
+
+    /**
+     * @return void
+     */
+    public function testUpdateReplacesSkillsKeepsStackOrderAndLeavesNoPivotRows(): void
+    {
+        $php = Stack::factory()->createOne();
+        $laravel = Stack::factory()->createOne();
+        $docker = Stack::factory()->createOne();
+        $resume = Resume::factory()->createOne();
+        $action = app(UpdateResumeAction::class);
+
+        $action->run($resume->id, ['skills' => [
+            ['category' => 'Backend', 'stacks' => [$php->id]],
+            ['category' => 'Frontend', 'stacks' => [$laravel->id]],
+        ]]);
+
+        $action->run($resume->id, ['skills' => [
+            ['category' => 'Backend', 'stacks' => [$laravel->id, $php->id]],
+            ['category' => 'DevOps', 'stacks' => [$docker->id], 'is_visible' => false],
+        ]]);
+
+        $skills = $resume->skills()->with('stacks')->get();
+
+        $this->assertSame(['Backend', 'DevOps'], $skills->pluck('category')->all());
+        $this->assertSame([true, false], $skills->pluck('is_visible')->all());
+        $this->assertSame([$laravel->id, $php->id], $skills[0]->stacks->modelKeys());
+        $this->assertSame([$docker->id], $skills[1]->stacks->modelKeys());
+        $this->assertDatabaseCount('resume_skills', 2);
+        $this->assertDatabaseCount('stackables', 3);
+    }
+
+    /**
+     * @return void
+     */
+    public function testUpdateWithoutSkillsKeyKeepsSkills(): void
+    {
+        $stack = Stack::factory()->createOne();
+        $resume = Resume::factory()->createOne();
+        $skill = ResumeSkill::factory()->createOne(['resume_id' => $resume->id]);
+        $skill->stacks()->attach($stack->id, ['sort' => 0]);
+
+        app(UpdateResumeAction::class)->run($resume->id, ['first_name' => 'Нове']);
+
+        $this->assertModelExists($skill);
+        $this->assertSame([$stack->id], $skill->stacks()->get()->modelKeys());
+    }
+
+    /**
+     * @return void
+     */
+    public function testUpdateRollsBackSkillsWhenStacksFail(): void
+    {
+        $resume = Resume::factory()->createOne();
+        $skill = ResumeSkill::factory()->createOne(['resume_id' => $resume->id, 'category' => 'Backend']);
+
+        try {
+            app(UpdateResumeAction::class)->run($resume->id, ['skills' => [
+                ['category' => 'DevOps', 'stacks' => [PHP_INT_MAX]],
+            ]]);
+            $this->fail('Exception expected');
+        } catch (QueryException) {
+        }
+
+        $this->assertModelExists($skill);
+        $this->assertSame(['Backend'], $resume->skills()->pluck('category')->all());
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeleteRemovesSkillStacksAndKeepsStacks(): void
+    {
+        $docker = Stack::factory()->createOne();
+        $resume = Resume::factory()->createOne();
+        $skill = ResumeSkill::factory()->createOne(['resume_id' => $resume->id]);
+        $skill->stacks()->attach($docker->id, ['sort' => 0]);
+        $otherSkill = ResumeSkill::factory()->createOne();
+        $otherSkill->stacks()->attach($docker->id, ['sort' => 0]);
+
+        app(DeleteResumeAction::class)->run($resume->id);
+
+        $this->assertModelMissing($skill);
+        $this->assertModelExists($docker);
+        $this->assertDatabaseMissing('stackables', ['stackable_type' => $skill->getMorphClass(), 'stackable_id' => $skill->id]);
+        $this->assertDatabaseHas('stackables', ['stackable_type' => $otherSkill->getMorphClass(), 'stackable_id' => $otherSkill->id]);
     }
 }

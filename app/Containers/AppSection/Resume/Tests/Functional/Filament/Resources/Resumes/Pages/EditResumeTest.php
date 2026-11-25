@@ -114,7 +114,7 @@ final class EditResumeTest extends FunctionalTestCase
         $items = Livewire::test(EditResume::class, ['record' => $resume->id])->instance()->getSubNavigation();
 
         $this->assertSame(
-            ['Загальне', 'Посилання', 'Досвід', 'Освіта', 'Мови', 'Перегляд'],
+            ['Загальне', 'Посилання', 'Навички', 'Досвід', 'Освіта', 'Мови', 'Перегляд'],
             array_map(static fn (NavigationItem $item): string => $item->getLabel(), $items),
         );
     }
@@ -128,7 +128,7 @@ final class EditResumeTest extends FunctionalTestCase
 
         $this->get("/admin/resumes/{$resume->id}/languages")
             ->assertOk()
-            ->assertSeeInOrder(['Загальне', 'Посилання', 'Досвід', 'Освіта', 'Мови', 'Перегляд']);
+            ->assertSeeInOrder(['Загальне', 'Посилання', 'Навички', 'Досвід', 'Освіта', 'Мови', 'Перегляд']);
     }
 
     /**
