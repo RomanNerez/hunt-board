@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Collection<int, ResumeEducation> $educations
  * @property Collection<int, ResumeLanguage> $languages
  * @property Collection<int, ResumeSkill> $skills
+ * @property VacancyResume|null $vacancyResume
  *
  * @method static ResumeFactory<self> factory(int|null $count = null, array<string, mixed> $state = [])
  */
@@ -101,5 +103,21 @@ final class Resume extends ParentModel
     public function skills(): HasMany
     {
         return $this->hasMany(ResumeSkill::class)->orderBy('sort_order');
+    }
+
+    /**
+     * @return HasOne<VacancyResume, $this>
+     */
+    public function vacancyResume(): HasOne
+    {
+        return $this->hasOne(VacancyResume::class);
+    }
+
+    /**
+     * @return bool
+     */
+    public function isSent(): bool
+    {
+        return null !== $this->loadMissing('vacancyResume')->vacancyResume?->sent_at;
     }
 }

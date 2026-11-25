@@ -9,6 +9,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
 use App\Containers\AppSection\Resume\Models\ResumeSkill;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\User\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -288,5 +289,60 @@ final class MigrationTest extends UnitTestCase
         $this->expectException(UniqueConstraintViolationException::class);
 
         ResumeLanguage::factory()->createOne(['resume_id' => $resume->id, 'language' => 'Англійська']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testVacancyResumeTableHasExpectedColumns(): void
+    {
+        $this->assertDatabaseTable('vacancy_resume', [
+            'id' => 'int8',
+            'vacancy_id' => 'int8',
+            'resume_id' => 'int8',
+            'sent_at' => 'date',
+            'created_at' => 'timestamp',
+            'updated_at' => 'timestamp',
+        ]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testResumeBelongsToOnlyOneVacancy(): void
+    {
+        $link = VacancyResume::factory()->createOne();
+
+        $this->expectException(UniqueConstraintViolationException::class);
+
+        VacancyResume::factory()->createOne(['resume_id' => $link->resume_id]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeletingVacancyDeletesItsResumeLinks(): void
+    {
+        $link = VacancyResume::factory()->createOne();
+        $other = VacancyResume::factory()->createOne();
+
+        $link->vacancy->delete();
+
+        $this->assertModelMissing($link);
+        $this->assertModelExists($link->resume);
+        $this->assertModelExists($other);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeletingResumeDeletesItsVacancyLink(): void
+    {
+        $link = VacancyResume::factory()->createOne();
+
+        $link->resume->delete();
+
+        $this->assertModelMissing($link);
+        $this->assertModelExists($link->vacancy);
     }
 }

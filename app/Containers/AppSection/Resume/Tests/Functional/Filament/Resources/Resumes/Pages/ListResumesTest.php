@@ -3,6 +3,7 @@
 namespace App\Containers\AppSection\Resume\Tests\Functional\Filament\Resources\Resumes\Pages;
 
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\ListResumes;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
@@ -157,5 +158,20 @@ final class ListResumesTest extends FunctionalTestCase
             ->assertCanSeeTableRecords([$resume]);
 
         $this->assertModelExists($resume);
+    }
+
+    /**
+     * @return void
+     */
+    public function testVacancyCopiesAreNotListed(): void
+    {
+        $master = Resume::factory()->master()->createOne(['user_id' => $this->user->id]);
+        $copy = Resume::factory()->application()->createOne(['user_id' => $this->user->id]);
+        VacancyResume::factory()->createOne(['resume_id' => $copy->id]);
+
+        Livewire::test(ListResumes::class)
+            ->assertCanSeeTableRecords([$master])
+            ->assertCanNotSeeTableRecords([$copy])
+            ->assertCountTableRecords(1);
     }
 }

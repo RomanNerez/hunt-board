@@ -4,6 +4,7 @@ namespace App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages;
 
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\PreviewResumeAction;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\Concerns\LinksBackToVacancy;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -15,6 +16,8 @@ use Filament\Support\Icons\Heroicon;
 
 final class PreviewResume extends ViewRecord
 {
+    use LinksBackToVacancy;
+
     /**
      * @var string
      */
@@ -65,6 +68,7 @@ final class PreviewResume extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            $this->backToVacancyAction(),
             PreviewResumeAction::openInNewTabAction($this->resume()),
             PreviewResumeAction::downloadAction($this->resume()),
         ];

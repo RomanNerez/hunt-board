@@ -2,8 +2,10 @@
 
 namespace App\Containers\AppSection\Resume\Actions;
 
+use App\Containers\AppSection\Resume\Exceptions\ResumeLocked;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Tasks\CreateResumeExperienceProjectsTask;
+use App\Containers\AppSection\Resume\Tasks\EnsureResumeIsNotLockedTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeEducationsTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeExperiencesTask;
 use App\Containers\AppSection\Resume\Tasks\ReplaceResumeLanguagesTask;
@@ -18,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 final class UpdateResumeAction extends ParentAction
 {
     /**
+     * @param EnsureResumeIsNotLockedTask $ensureResumeIsNotLockedTask
      * @param UpdateResumeTask $updateResumeTask
      * @param ReplaceResumeLinksTask $replaceResumeLinksTask
      * @param ReplaceResumeExperiencesTask $replaceResumeExperiencesTask
@@ -28,6 +31,7 @@ final class UpdateResumeAction extends ParentAction
      * @param ReplaceResumeSkillsTask $replaceResumeSkillsTask
      */
     public function __construct(
+        private readonly EnsureResumeIsNotLockedTask $ensureResumeIsNotLockedTask,
         private readonly UpdateResumeTask $updateResumeTask,
         private readonly ReplaceResumeLinksTask $replaceResumeLinksTask,
         private readonly ReplaceResumeExperiencesTask $replaceResumeExperiencesTask,
@@ -45,10 +49,13 @@ final class UpdateResumeAction extends ParentAction
      *
      * @return Resume
      *
+     * @throws ResumeLocked
      * @throws \Throwable
      */
     public function run(int $id, array $data): Resume
     {
+        $this->ensureResumeIsNotLockedTask->run($id);
+
         $hasLinks = array_key_exists('links', $data);
 
         /** @var list<array<string, mixed>> $links */

@@ -6,6 +6,7 @@ use App\Containers\AppSection\Resume\Actions\CreateResumeAction;
 use App\Containers\AppSection\Resume\Actions\DeleteResumeAction;
 use App\Containers\AppSection\Resume\Actions\UpdateResumeAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
+use App\Containers\AppSection\Resume\Exceptions\ResumeLocked;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\ResumeEducation;
 use App\Containers\AppSection\Resume\Models\ResumeExperience;
@@ -13,6 +14,8 @@ use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
 use App\Containers\AppSection\Resume\Models\ResumeSkill;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\Resume\Tasks\EnsureResumeIsNotLockedTask;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\Stack\Models\Stack;
 use App\Containers\AppSection\User\Models\User;
@@ -22,6 +25,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(CreateResumeAction::class)]
 #[CoversClass(UpdateResumeAction::class)]
 #[CoversClass(DeleteResumeAction::class)]
+#[CoversClass(EnsureResumeIsNotLockedTask::class)]
 final class ResumeActionsTest extends UnitTestCase
 {
     /**
@@ -528,5 +532,52 @@ final class ResumeActionsTest extends UnitTestCase
         $this->assertModelExists($docker);
         $this->assertDatabaseMissing('stackables', ['stackable_type' => $skill->getMorphClass(), 'stackable_id' => $skill->id]);
         $this->assertDatabaseHas('stackables', ['stackable_type' => $otherSkill->getMorphClass(), 'stackable_id' => $otherSkill->id]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testUpdateRejectsSentCopyAndKeepsIt(): void
+    {
+        $link = VacancyResume::factory()->sent()->createOne();
+        $link->resume->update(['headline' => 'PHP Developer']);
+
+        try {
+            app(UpdateResumeAction::class)->run($link->resume_id, ['headline' => 'Senior PHP Developer', 'links' => []]);
+            $this->fail('Sent resume was updated.');
+        } catch (ResumeLocked $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $this->assertSame('PHP Developer', $link->resume->refresh()->headline);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeleteRejectsSentCopyAndKeepsIt(): void
+    {
+        $link = VacancyResume::factory()->sent()->createOne();
+
+        try {
+            app(DeleteResumeAction::class)->run($link->resume_id);
+            $this->fail('Sent resume was deleted.');
+        } catch (ResumeLocked) {
+        }
+
+        $this->assertModelExists($link->resume);
+        $this->assertModelExists($link);
+    }
+
+    /**
+     * @return void
+     */
+    public function testUnsentCopyIsUpdated(): void
+    {
+        $link = VacancyResume::factory()->createOne();
+
+        app(UpdateResumeAction::class)->run($link->resume_id, ['headline' => 'Senior PHP Developer']);
+
+        $this->assertSame('Senior PHP Developer', $link->resume->refresh()->headline);
     }
 }

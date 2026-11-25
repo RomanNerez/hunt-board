@@ -3,6 +3,7 @@
 namespace App\Containers\AppSection\Resume\Tests\Unit\Policies;
 
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Policies\ResumePolicy;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\User\Models\User;
@@ -53,5 +54,41 @@ final class ResumePolicyTest extends UnitTestCase
 
         $this->assertTrue(Gate::forUser($owner)->allows($ability, $resume));
         $this->assertFalse(Gate::forUser(User::factory()->createOne())->allows($ability, $resume));
+    }
+
+    /**
+     * @return list<array{string}>
+     */
+    public static function changeAbilityProvider(): array
+    {
+        return [['update'], ['delete']];
+    }
+
+    /**
+     * @param string $ability
+     *
+     * @return void
+     */
+    #[DataProvider('changeAbilityProvider')]
+    public function testSentCopyCannotBeChangedButCanBeViewed(string $ability): void
+    {
+        $link = VacancyResume::factory()->sent()->createOne();
+        $owner = $link->resume->user;
+
+        $this->assertFalse(Gate::forUser($owner)->allows($ability, $link->resume));
+        $this->assertTrue(Gate::forUser($owner)->allows('view', $link->resume));
+    }
+
+    /**
+     * @param string $ability
+     *
+     * @return void
+     */
+    #[DataProvider('changeAbilityProvider')]
+    public function testUnsentCopyCanBeChangedByOwner(string $ability): void
+    {
+        $link = VacancyResume::factory()->createOne();
+
+        $this->assertTrue(Gate::forUser($link->resume->user)->allows($ability, $link->resume));
     }
 }

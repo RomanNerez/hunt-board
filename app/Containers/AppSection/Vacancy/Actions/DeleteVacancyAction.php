@@ -2,6 +2,7 @@
 
 namespace App\Containers\AppSection\Vacancy\Actions;
 
+use App\Containers\AppSection\Resume\Tasks\DeleteVacancyResumesTask;
 use App\Containers\AppSection\Vacancy\Tasks\DeleteVacancyTask;
 use App\Ship\Parents\Actions\Action as ParentAction;
 use Illuminate\Support\Facades\DB;
@@ -9,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 final class DeleteVacancyAction extends ParentAction
 {
     /**
+     * @param DeleteVacancyResumesTask $deleteVacancyResumesTask
      * @param DeleteVacancyTask $deleteVacancyTask
      */
     public function __construct(
+        private readonly DeleteVacancyResumesTask $deleteVacancyResumesTask,
         private readonly DeleteVacancyTask $deleteVacancyTask,
     ) {
     }
@@ -25,6 +28,10 @@ final class DeleteVacancyAction extends ParentAction
      */
     public function run(int $id): bool
     {
-        return DB::transaction(fn (): bool => $this->deleteVacancyTask->run($id));
+        return DB::transaction(function () use ($id): bool {
+            $this->deleteVacancyResumesTask->run($id);
+
+            return $this->deleteVacancyTask->run($id);
+        });
     }
 }

@@ -54,13 +54,13 @@ final class ViewVacancyTest extends FunctionalTestCase
     /**
      * @return void
      */
-    public function testSubNavigationHasActiveOverviewAndNotesItems(): void
+    public function testSubNavigationHasActiveOverviewNotesAndResumesItems(): void
     {
         $vacancy = Vacancy::factory()->createOne(['title' => 'PHP Developer']);
 
         $this->get(VacancyResource::getUrl('view', ['record' => $vacancy]))
             ->assertOk()
-            ->assertSeeInOrder(['fi-page-sub-navigation-tabs', 'aria-current="page"', 'Огляд', VacancyResource::getUrl('notes', ['record' => $vacancy]), 'Нотатки'], false)
+            ->assertSeeInOrder(['fi-page-sub-navigation-tabs', 'aria-current="page"', 'Огляд', VacancyResource::getUrl('notes', ['record' => $vacancy]), 'Нотатки', VacancyResource::getUrl('resumes', ['record' => $vacancy]), 'Резюме'], false)
             ->assertDontSee('fi-page-sub-navigation-sidebar', false)
             ->assertDontSee('Редагування');
     }

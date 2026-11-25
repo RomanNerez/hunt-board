@@ -37,8 +37,10 @@ final class EditResume extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            $this->backToVacancyAction(),
             DeleteAction::make()
                 ->modalHeading('Видалити резюме')
+                ->hidden(static fn (Resume $record): bool => $record->isSent())
                 ->using(static fn (Resume $record): bool => app(DeleteResumeAction::class)->run($record->id)),
         ];
     }
