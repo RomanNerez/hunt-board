@@ -1,0 +1,4 @@
+services:
+  app:
+    ports:
+      - "${VITE_PORT:?Set VITE_PORT in .env}:5173"

@@ -1,0 +1,5 @@
+services:
+  mailhog:
+    ports:
+      - "127.0.0.1:${FORWARD_MAILHOG_PORT:?Set FORWARD_MAILHOG_PORT in .env}:1025"
+      - "127.0.0.1:${FORWARD_MAILHOG_DASHBOARD_PORT:?Set FORWARD_MAILHOG_DASHBOARD_PORT in .env}:8025"
