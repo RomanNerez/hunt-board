@@ -1,0 +1,4 @@
+services:
+  db:
+    ports:
+      - "127.0.0.1:${FORWARD_DB_PORT:?Set FORWARD_DB_PORT in .env}:5432"

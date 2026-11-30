@@ -4,6 +4,7 @@ namespace App\Containers\AppSection\Vacancy\Models;
 
 use App\Containers\AppSection\Company\Models\Company;
 use App\Containers\AppSection\Contact\Models\Contact;
+use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Status\Models\Status;
 use App\Containers\AppSection\Vacancy\Data\Factories\VacancyFactory;
 use App\Containers\AppSection\Vacancy\Enums\Currency;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Collection<int, VacancySource> $vacancySources
  * @property Collection<int, Contact> $contacts
  * @property Collection<int, VacancyNote> $notes
+ * @property Collection<int, Resume> $resumes
  *
  * @method static VacancyFactory<self> factory(int|null $count = null, array<string, mixed> $state = [])
  */
@@ -123,6 +125,16 @@ final class Vacancy extends ParentModel
     public function notes(): HasMany
     {
         return $this->hasMany(VacancyNote::class);
+    }
+
+    /**
+     * @return BelongsToMany<Resume, $this>
+     */
+    public function resumes(): BelongsToMany
+    {
+        return $this->belongsToMany(Resume::class, 'vacancy_resume')
+            ->withPivot('sent_at')
+            ->withTimestamps();
     }
 
     /**

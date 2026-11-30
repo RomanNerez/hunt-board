@@ -3,6 +3,7 @@
 namespace App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables;
 
 use App\Containers\AppSection\Resume\Actions\DeleteResumeAction;
+use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CreateResumeModalAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\PreviewResumeAction;
@@ -12,6 +13,7 @@ use Filament\Actions\EditAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
@@ -29,30 +31,8 @@ final class ResumesTable
     {
         return $table
             ->defaultSort(static fn (Builder $query): Builder => self::newestFirst($query))
-            ->columns([
-                Stack::make([
-                    Split::make([
-                        TextColumn::make('first_name')
-                            ->label('Імʼя')
-                            ->formatStateUsing(static fn (Resume $record): string => "{$record->first_name} {$record->last_name}")
-                            ->weight(FontWeight::Bold)
-                            ->size(TextSize::Large),
-                        TextColumn::make('created_at')
-                            ->label('Створено')
-                            ->dateTime('d.m.Y')
-                            ->icon(Heroicon::OutlinedCalendar)
-                            ->color('gray')
-                            ->alignEnd()
-                            ->grow(false),
-                    ])->from('sm'),
-                    TextColumn::make('headline')
-                        ->label('Заголовок')
-                        ->color('gray'),
-                    TextColumn::make('summary')
-                        ->label('Короткий опис')
-                        ->wrap(),
-                ])->space(2),
-            ])
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->where('kind', ResumeKind::Master)->with('vacancyResume'))
+            ->columns(self::cardColumns())
             ->contentGrid(['default' => 1])
             ->extraAttributes(['class' => 'hb-resume-cards'])
             ->recordUrl(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
@@ -76,11 +56,46 @@ final class ResumesTable
     }
 
     /**
+     * @param list<Column> $extraHeaderColumns
+     *
+     * @return list<Stack>
+     */
+    public static function cardColumns(array $extraHeaderColumns = []): array
+    {
+        return [
+            Stack::make([
+                Split::make([
+                    TextColumn::make('first_name')
+                        ->label('Імʼя')
+                        ->formatStateUsing(static fn (Resume $record): string => "{$record->first_name} {$record->last_name}")
+                        ->weight(FontWeight::Bold)
+                        ->size(TextSize::Large),
+                    ...$extraHeaderColumns,
+                    TextColumn::make('created_at')
+                        ->label('Створено')
+                        ->dateTime('d.m.Y')
+                        ->icon(Heroicon::OutlinedCalendar)
+                        ->color('gray')
+                        ->alignEnd()
+                        ->grow(false),
+                ])->from('sm'),
+                TextColumn::make('headline')
+                    ->label('Заголовок')
+                    ->color('gray'),
+                TextColumn::make('summary')
+                    ->label('Короткий опис')
+                    ->html()
+                    ->wrap(),
+            ])->space(2),
+        ];
+    }
+
+    /**
      * @param Builder<Resume> $query
      *
      * @return Builder<Resume>
      */
-    private static function newestFirst(Builder $query): Builder
+    public static function newestFirst(Builder $query): Builder
     {
         $query->getQuery()->orderByDesc('updated_at')->orderByDesc('id');
 

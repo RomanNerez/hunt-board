@@ -3,7 +3,7 @@
 namespace App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas;
 
 use App\Containers\AppSection\Resume\Enums\ResumeLocale;
-use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Schema;
@@ -28,9 +28,10 @@ final class ResumeForm
                     ->label('Заголовок')
                     ->maxLength(255)
                     ->columnSpanFull(),
-                Textarea::make('summary')
+                RichEditor::make('summary')
                     ->label('Короткий опис')
-                    ->rows(6)
+                    ->toolbarButtons([['bold', 'italic', 'link'], ['bulletList', 'orderedList'], ['undo', 'redo']])
+                    ->fileAttachments(false)
                     ->columnSpanFull(),
             ]);
     }

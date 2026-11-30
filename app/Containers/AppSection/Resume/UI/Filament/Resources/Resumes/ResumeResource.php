@@ -8,6 +8,7 @@ use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\EditRes
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\EditResumeExperiences;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\EditResumeLanguages;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\EditResumeLinks;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\EditResumeSkills;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\ListResumes;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\PreviewResume;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas\ResumeForm;
@@ -116,6 +117,7 @@ final class ResumeResource extends Resource
             'index' => ListResumes::route('/'),
             'edit' => EditResume::route('/{record}/edit'),
             'links' => EditResumeLinks::route('/{record}/links'),
+            'skills' => EditResumeSkills::route('/{record}/skills'),
             'experiences' => EditResumeExperiences::route('/{record}/experiences'),
             'educations' => EditResumeEducations::route('/{record}/educations'),
             'languages' => EditResumeLanguages::route('/{record}/languages'),
@@ -133,6 +135,7 @@ final class ResumeResource extends Resource
         return $page->generateNavigationItems([
             EditResume::class,
             EditResumeLinks::class,
+            EditResumeSkills::class,
             EditResumeExperiences::class,
             EditResumeEducations::class,
             EditResumeLanguages::class,

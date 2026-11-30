@@ -57,6 +57,27 @@ final class EditResumeTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testSavesAndRestoresFormattedSummary(): void
+    {
+        $resume = Resume::factory()->createOne(['user_id' => $this->user->id, 'summary' => null]);
+        $summary = '<p>Пишу на <strong>Laravel</strong></p><ul><li><p>API</p></li><li><p>Filament</p></li></ul>';
+
+        Livewire::test(EditResume::class, ['record' => $resume->id])
+            ->fillForm(['summary' => $summary])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $saved = (string) $resume->refresh()->summary;
+        $this->assertStringContainsString('<strong>Laravel</strong>', $saved);
+        $this->assertStringContainsString('<ul>', $saved);
+
+        Livewire::test(EditResume::class, ['record' => $resume->id])
+            ->assertSchemaStateSet(['summary' => $saved]);
+    }
+
+    /**
+     * @return void
+     */
     public function testChangesLocaleToUkrainian(): void
     {
         $resume = Resume::factory()->createOne(['user_id' => $this->user->id]);
@@ -114,7 +135,7 @@ final class EditResumeTest extends FunctionalTestCase
         $items = Livewire::test(EditResume::class, ['record' => $resume->id])->instance()->getSubNavigation();
 
         $this->assertSame(
-            ['Загальне', 'Посилання', 'Досвід', 'Освіта', 'Мови', 'Перегляд'],
+            ['Загальне', 'Посилання', 'Навички', 'Досвід', 'Освіта', 'Мови', 'Перегляд'],
             array_map(static fn (NavigationItem $item): string => $item->getLabel(), $items),
         );
     }
@@ -128,7 +149,7 @@ final class EditResumeTest extends FunctionalTestCase
 
         $this->get("/admin/resumes/{$resume->id}/languages")
             ->assertOk()
-            ->assertSeeInOrder(['Загальне', 'Посилання', 'Досвід', 'Освіта', 'Мови', 'Перегляд']);
+            ->assertSeeInOrder(['Загальне', 'Посилання', 'Навички', 'Досвід', 'Освіта', 'Мови', 'Перегляд']);
     }
 
     /**

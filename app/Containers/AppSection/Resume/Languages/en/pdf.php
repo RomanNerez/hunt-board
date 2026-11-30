@@ -3,6 +3,7 @@
 return [
     'sections' => [
         'summary' => 'Summary',
+        'skills' => 'Skills',
         'experience' => 'Work Experience',
         'education' => 'Education',
         'languages' => 'Languages',

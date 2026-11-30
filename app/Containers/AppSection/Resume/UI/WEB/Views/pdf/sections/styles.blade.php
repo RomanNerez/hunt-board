@@ -80,7 +80,6 @@
         background: #ffffff;
         border: 0.3mm solid #e2e8f0;
         border-radius: 1mm;
-        white-space: pre-line;
     }
 
     .section {
@@ -177,23 +176,32 @@
         margin-top: 1mm;
     }
 
+    .summary p,
     .card__description p,
     .education__description p {
         margin: 0 0 1mm;
     }
 
+    .summary ul,
+    .summary ol,
     .card__description ul,
     .card__description ol {
         margin: 0 0 1mm;
         padding-left: 5mm;
     }
 
+    .summary li,
     .card__description li {
         margin-bottom: 0.8mm;
     }
 
+    .summary li p,
     .card__description li p {
         margin: 0;
+    }
+
+    .summary > :last-child {
+        margin-bottom: 0;
     }
 
     .card__stack {
@@ -222,12 +230,27 @@
         font-size: 10pt;
     }
 
-    .languages {
-        margin: 0;
-        padding-left: 5mm;
+    .pairs {
+        width: 100%;
+        border-collapse: collapse;
     }
 
-    .languages li {
-        margin-bottom: 0.8mm;
+    .pairs tr {
+        break-inside: avoid;
+    }
+
+    .pairs__label,
+    .pairs__value {
+        padding: 0 0 1.5mm;
+        text-align: left;
+        vertical-align: top;
+    }
+
+    .pairs__label {
+        width: 1%;
+        padding-right: 8mm;
+        color: #334155;
+        font-weight: 700;
+        white-space: nowrap;
     }
 </style>

@@ -8,7 +8,11 @@ Hunt Board is built on **Apiato 13** (Laravel, PHP ^8.2) using the **Porto SAP**
 
 ## Environment (Docker)
 
-The stack is defined in `docker-compose.yml`: `app` (PHP-FPM, Vite on 5173), `nginx` (http://localhost:8000), `db` (Postgres 16, host port 5433, credentials in `.env.db`), `redis`, and `supervisor`, which runs 4 `queue:work database` workers plus `schedule:work`. `docker-compose.local.yml` adds MailHog (UI on 8025). `.env` points at `DB_HOST=db`, so artisan commands that touch the DB have to run inside the container:
+The stack is defined in `docker-compose.yml`: `app` (PHP-FPM, Vite on 5173), `nginx` (http://localhost:8000), `db` (Postgres 16, credentials in `.env.db`), `redis`, and `supervisor`, which runs 4 `queue:work database` workers plus `schedule:work`. `docker-compose.local.yml` adds MailHog (UI on 8025).
+
+Only nginx is published to the host by default, on `APP_PORT` (default 8000). Every other host port is opt-in: list its override file from `docker-compose/ports/` (`vite.yml`, `db.yml`, `redis.yml`, `mailhog.yml`) in `COMPOSE_FILE` in `.env` and set its variable (`VITE_PORT`, `FORWARD_DB_PORT`, `FORWARD_REDIS_PORT`, `FORWARD_MAILHOG_PORT` / `FORWARD_MAILHOG_DASHBOARD_PORT`). An override file whose variable is empty fails `docker compose` with an error naming it. See `.env.example`.
+
+`.env` points at `DB_HOST=db`, so artisan commands that touch the DB have to run inside the container:
 
 ```bash
 docker compose up -d                                   # add -f docker-compose.yml -f docker-compose.local.yml for mailhog

@@ -3,6 +3,7 @@
 return [
     'sections' => [
         'summary' => 'Про мене',
+        'skills' => 'Навички',
         'experience' => 'Досвід роботи',
         'education' => 'Освіта',
         'languages' => 'Мови',

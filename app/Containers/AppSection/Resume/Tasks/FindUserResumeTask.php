@@ -14,6 +14,7 @@ final class FindUserResumeTask extends ParentTask
      */
     private const RELATIONS = [
         'links',
+        'skills.stacks',
         'experiences.projects.stacks',
         'educations',
         'languages',

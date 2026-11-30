@@ -1,0 +1,4 @@
+services:
+  redis:
+    ports:
+      - "127.0.0.1:${FORWARD_REDIS_PORT:?Set FORWARD_REDIS_PORT in .env}:6379"

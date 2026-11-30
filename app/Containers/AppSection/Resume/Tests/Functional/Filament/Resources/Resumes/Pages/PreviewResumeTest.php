@@ -54,7 +54,7 @@ final class PreviewResumeTest extends FunctionalTestCase
 
         $this->get("/admin/resumes/{$resume->id}/preview")
             ->assertOk()
-            ->assertSeeInOrder(['Загальне', 'Посилання', 'Досвід', 'Освіта', 'Мови', 'Перегляд'])
+            ->assertSeeInOrder(['Загальне', 'Посилання', 'Навички', 'Досвід', 'Освіта', 'Мови', 'Перегляд'])
             ->assertDontSee('Зберегти');
     }
 

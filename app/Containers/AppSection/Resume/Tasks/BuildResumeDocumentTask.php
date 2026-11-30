@@ -9,6 +9,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperience;
 use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
+use App\Containers\AppSection\Resume\Models\ResumeSkill;
 use App\Containers\AppSection\Resume\Support\ResumeLinkIcon;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocument;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentEducation;
@@ -16,6 +17,7 @@ use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentExperience;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentLanguage;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentLink;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentProject;
+use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentSkill;
 use App\Containers\AppSection\Stack\Models\Stack;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Carbon\CarbonImmutable;
@@ -45,13 +47,39 @@ final class BuildResumeDocumentTask extends ParentTask
             locale: $locale,
             fullName: trim("{$resume->first_name} {$resume->last_name}"),
             headline: $this->filled($resume->headline),
-            summary: $this->filled($resume->summary),
+            summaryHtml: $this->html($resume->summary),
+            skills: $this->skills($resume->skills),
             links: $this->links($resume->links),
             experiences: $this->experiences($resume->experiences, $locale),
             educations: $this->educations($resume->educations),
             languages: $this->languages($resume->languages, $locale),
             fileName: $this->fileName($resume),
         );
+    }
+
+    /**
+     * @param Collection<int, ResumeSkill> $skills
+     *
+     * @return list<ResumeDocumentSkill>
+     */
+    private function skills(Collection $skills): array
+    {
+        $items = [];
+
+        foreach ($skills as $skill) {
+            $stack = $this->stackNames($skill->stacks);
+
+            if (!$skill->is_visible || [] === $stack) {
+                continue;
+            }
+
+            $items[] = new ResumeDocumentSkill(
+                category: $this->filled($skill->category),
+                stack: $stack,
+            );
+        }
+
+        return $items;
     }
 
     /**
@@ -178,8 +206,13 @@ final class BuildResumeDocumentTask extends ParentTask
 
             $level = $this->filled($language->level_label) ?? $language->level?->pdfLabel($locale);
 
+            if (null === $level) {
+                continue;
+            }
+
             $items[] = new ResumeDocumentLanguage(
-                line: null === $level ? $language->language : "{$language->language} ({$level})",
+                language: $language->language,
+                level: $level,
             );
         }
 

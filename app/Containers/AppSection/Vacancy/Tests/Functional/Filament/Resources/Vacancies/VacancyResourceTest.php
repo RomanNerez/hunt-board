@@ -36,9 +36,9 @@ final class VacancyResourceTest extends FunctionalTestCase
     /**
      * @return void
      */
-    public function testHasOnlyIndexViewAndNotesPages(): void
+    public function testHasOnlyIndexViewNotesAndResumesPages(): void
     {
-        $this->assertSame(['index', 'view', 'notes'], array_keys(VacancyResource::getPages()));
+        $this->assertSame(['index', 'view', 'notes', 'resumes'], array_keys(VacancyResource::getPages()));
     }
 
     /**
