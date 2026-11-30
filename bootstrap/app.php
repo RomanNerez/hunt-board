@@ -23,9 +23,8 @@ $app = Application::configure(basePath: $basePath)
         then: static fn () => $apiato->registerApiRoutes(),
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->use([
-            ValidateAppId::class,
-        ]);
+        $middleware->trustProxies('*');
+        $middleware->append(ValidateAppId::class);
         $middleware->api(append: [
             ValidateJsonContent::class,
             ProcessETag::class,
