@@ -2,7 +2,7 @@
 
 namespace App\Containers\AppSection\Stack\Tests\Functional\Filament\Resources\Stacks\Pages;
 
-use App\Containers\AppSection\Profile\Models\ProfileProject;
+use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Stack\Models\Stack;
 use App\Containers\AppSection\Stack\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Stack\UI\Filament\Resources\Stacks\Pages\ManageStacks;
@@ -151,7 +151,7 @@ final class ManageStacksTest extends FunctionalTestCase
      */
     public function testRenamedStackIsShownInProject(): void
     {
-        $project = ProfileProject::factory()->withStacks(2)->createOne();
+        $project = ResumeExperienceProject::factory()->withStacks(2)->createOne();
         [$first, $second] = $project->stacks()->get()->all();
 
         Livewire::test(ManageStacks::class)
@@ -166,7 +166,7 @@ final class ManageStacksTest extends FunctionalTestCase
      */
     public function testDeletingUsedStackKeepsProjectAndOrderOfRest(): void
     {
-        $project = ProfileProject::factory()->withStacks(3)->createOne();
+        $project = ResumeExperienceProject::factory()->withStacks(3)->createOne();
         [$postgres, $mysql, $jquery] = $project->stacks()->get()->all();
 
         Livewire::test(ManageStacks::class)

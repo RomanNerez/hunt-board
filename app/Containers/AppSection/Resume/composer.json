@@ -2,5 +2,7 @@
     "name": "apiato/resume",
     "description": "Resume Container",
     "type": "apiato-container",
-    "require": {}
+    "require": {
+        "spatie/laravel-pdf": "^2.14"
+    }
 }
