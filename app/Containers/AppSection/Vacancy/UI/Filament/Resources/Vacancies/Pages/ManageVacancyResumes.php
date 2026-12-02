@@ -3,8 +3,10 @@
 namespace App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Pages;
 
 use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeAction;
+use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeFromJsonAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas\ResumeJsonTextarea;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Tables\VacancyResumesTable;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
@@ -13,6 +15,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
@@ -97,6 +100,7 @@ final class ManageVacancyResumes extends ManageRelatedRecords
     protected function getHeaderActions(): array
     {
         return [
+            $this->createResumeFromJsonAction(),
             $this->createResumeAction(),
         ];
     }
@@ -122,6 +126,34 @@ final class ManageVacancyResumes extends ManageRelatedRecords
                 $sourceResumeId = $data['source_resume_id'];
 
                 app(CreateVacancyResumeAction::class)->run((int) Auth::id(), $this->getOwnerRecord()->id, (int) $sourceResumeId);
+
+                Notification::make()
+                    ->title('Резюме створено')
+                    ->success()
+                    ->send();
+            });
+    }
+
+    /**
+     * @return Action
+     */
+    private function createResumeFromJsonAction(): Action
+    {
+        return Action::make('createVacancyResumeFromJson')
+            ->label('Створити з JSON')
+            ->icon(Heroicon::OutlinedCodeBracket)
+            ->color('gray')
+            ->modalHeading('Створити резюме під вакансію з JSON')
+            ->modalWidth(Width::ThreeExtraLarge)
+            ->modalSubmitActionLabel('Створити')
+            ->schema([
+                ResumeJsonTextarea::make(),
+            ])
+            ->action(function (array $data): void {
+                /** @var string $json */
+                $json = $data['json'];
+
+                app(CreateVacancyResumeFromJsonAction::class)->run((int) Auth::id(), $this->getOwnerRecord()->id, $json);
 
                 Notification::make()
                     ->title('Резюме створено')

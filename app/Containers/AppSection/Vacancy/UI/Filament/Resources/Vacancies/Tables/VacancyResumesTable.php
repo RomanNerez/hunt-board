@@ -6,11 +6,13 @@ use App\Containers\AppSection\Resume\Actions\DeleteResumeAction;
 use App\Containers\AppSection\Resume\Actions\MarkVacancyResumeSentAction;
 use App\Containers\AppSection\Resume\Actions\UnmarkVacancyResumeSentAction;
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyResumeJsonAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyResumeTextAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\PreviewResumeAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables\ResumesTable;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
+use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\CopyResumeJsonPromptAction;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\CopyResumePromptAction;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -55,7 +57,9 @@ final class VacancyResumesTable
             ->recordActions([
                 PreviewResumeAction::make(),
                 CopyResumeTextAction::make(),
+                CopyResumeJsonAction::make(),
                 CopyResumePromptAction::make($vacancy),
+                CopyResumeJsonPromptAction::make($vacancy),
                 self::markSentAction(),
                 self::unmarkSentAction(),
                 Action::make('edit')

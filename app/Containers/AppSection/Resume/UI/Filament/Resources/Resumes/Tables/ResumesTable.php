@@ -5,6 +5,7 @@ namespace App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables;
 use App\Containers\AppSection\Resume\Actions\DeleteResumeAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyResumeJsonAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CreateResumeModalAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\PreviewResumeAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
@@ -38,6 +39,7 @@ final class ResumesTable
             ->recordUrl(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
             ->recordActions([
                 PreviewResumeAction::make(),
+                CopyResumeJsonAction::make(),
                 EditAction::make()
                     ->iconButton()
                     ->tooltip('Редагувати'),

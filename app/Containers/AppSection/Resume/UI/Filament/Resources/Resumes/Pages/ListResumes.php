@@ -2,6 +2,7 @@
 
 namespace App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages;
 
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CreateResumeFromJsonModalAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CreateResumeModalAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use Filament\Actions\Action;
@@ -21,6 +22,7 @@ final class ListResumes extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            CreateResumeFromJsonModalAction::make(),
             CreateResumeModalAction::make(),
         ];
     }

@@ -3,7 +3,7 @@
 namespace App\Containers\AppSection\Resume\Tasks;
 
 use App\Containers\AppSection\Resume\Models\Resume;
-use App\Containers\AppSection\Resume\Support\HtmlToPlainText;
+use App\Containers\AppSection\Resume\Support\VacancyPromptText;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 
@@ -31,21 +31,8 @@ final class BuildVacancyResumePromptTask extends ParentTask
     public function run(Vacancy $vacancy, Resume $resume): string
     {
         return trim(view(self::VIEW, [
-            'vacancyText' => $this->vacancyText($vacancy),
+            'vacancyText' => VacancyPromptText::from($vacancy),
             'resumeText' => $this->buildResumeTextTask->run($resume),
         ])->render());
-    }
-
-    /**
-     * @param Vacancy $vacancy
-     *
-     * @return string
-     */
-    private function vacancyText(Vacancy $vacancy): string
-    {
-        $text = "Посада: {$vacancy->title}\nКомпанія: {$vacancy->loadMissing('company')->company->name}";
-        $description = HtmlToPlainText::convert($vacancy->description);
-
-        return '' === $description ? $text : "{$text}\n\n{$description}";
     }
 }

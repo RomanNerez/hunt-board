@@ -5,6 +5,7 @@ namespace App\Containers\AppSection\Vacancy\Tests\Functional\Filament\Resources\
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\Resume\Tasks\BuildResumeJsonTask;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use App\Containers\AppSection\User\Models\User;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
@@ -333,7 +334,66 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
             ->assertActionVisible(TestAction::make('copyPrompt')->table($copy))
             ->assertActionExists(TestAction::make('copyPrompt')->table($copy), static fn (Action $action): bool => self::handlerCopies($action, 'ATS')
                 && self::handlerCopies($action, 'Компанія: Acme')
-                && self::handlerCopies($action, '# Roman Nerez'));
+                && self::handlerCopies($action, '# Roman Nerez')
+                && !self::handlerCopies($action, '"first_name": "Roman"'));
+    }
+
+    /**
+     * @param string|null $sentAt
+     *
+     * @return void
+     */
+    #[DataProvider('sentStateProvider')]
+    public function testCardCopiesResumeJsonAndJsonPrompt(string|null $sentAt): void
+    {
+        $this->actingAs($this->user);
+        $this->vacancy->company->update(['name' => 'Acme']);
+        $copy = $this->copy(['first_name' => 'Roman', 'last_name' => 'Nerez', 'headline' => 'PHP Developer', 'summary' => null], $sentAt);
+        $json = app(BuildResumeJsonTask::class)->encode($copy);
+
+        $this->resumesPage()
+            ->assertActionVisible(TestAction::make('copyJson')->table($copy))
+            ->assertActionExists(TestAction::make('copyJson')->table($copy), static fn (Action $action): bool => self::handlerCopies($action, $json))
+            ->assertActionVisible(TestAction::make('copyJsonPrompt')->table($copy))
+            ->assertActionExists(TestAction::make('copyJsonPrompt')->table($copy), static fn (Action $action): bool => self::handlerCopies($action, 'Компанія: Acme')
+                && self::handlerCopies($action, $json)
+                && self::handlerCopies($action, 'Відповідай лише повним JSON-обʼєктом'));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreatesApplicationCopyFromJson(): void
+    {
+        $this->actingAs($this->user);
+        $json = json_encode(['first_name' => 'Роман', 'last_name' => 'Нерез', 'skills' => [['stack' => ['PHP']]]], JSON_THROW_ON_ERROR);
+
+        $this->resumesPage()
+            ->callAction(TestAction::make('createVacancyResumeFromJson'), data: ['json' => $json])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Резюме створено')
+            ->assertSee('Роман Нерез');
+
+        $copy = $this->vacancy->resumes()->sole();
+
+        $this->assertSame(ResumeKind::Application, $copy->kind);
+        $this->assertSame($this->user->id, $copy->user_id);
+        $this->assertFalse($copy->isSent());
+    }
+
+    /**
+     * @return void
+     */
+    public function testInvalidJsonCreatesNoCopy(): void
+    {
+        $this->actingAs($this->user);
+
+        $this->resumesPage()
+            ->callAction(TestAction::make('createVacancyResumeFromJson'), data: ['json' => '{"last_name": "Нерез"}'])
+            ->assertHasFormErrors(['json']);
+
+        $this->assertDatabaseCount('vacancy_resume', 0);
+        $this->assertDatabaseCount(Resume::class, 0);
     }
 
     /**

@@ -4,12 +4,15 @@ namespace App\Containers\AppSection\Resume\Tests\Functional\Filament\Resources\R
 
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\Resume\Tasks\BuildResumeJsonTask;
 use App\Containers\AppSection\Resume\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\ListResumes;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables\ResumesTable;
 use App\Containers\AppSection\User\Models\User;
+use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Js;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -112,6 +115,25 @@ final class ListResumesTest extends FunctionalTestCase
             ->assertActionVisible(TestAction::make('preview')->table($resume))
             ->assertActionVisible(TestAction::make('edit')->table($resume))
             ->assertActionVisible(TestAction::make('delete')->table($resume));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCardCopiesResumeJson(): void
+    {
+        $resume = Resume::factory()->createOne(['user_id' => $this->user->id, 'first_name' => 'Роман', 'last_name' => 'Нерез']);
+        $json = app(BuildResumeJsonTask::class)->encode($resume);
+
+        Livewire::test(ListResumes::class)
+            ->assertActionVisible(TestAction::make('copyJson')->table($resume))
+            ->assertActionExists(TestAction::make('copyJson')->table($resume), static function (Action $action) use ($json): bool {
+                $handler = (string) $action->getAlpineClickHandler();
+
+                return str_contains($handler, 'navigator.clipboard.writeText(')
+                    && str_contains($handler, trim(Js::from($json)->toHtml(), '\'"'))
+                    && str_contains($handler, '.catch(');
+            });
     }
 
     /**
