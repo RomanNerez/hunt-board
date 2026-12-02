@@ -6,8 +6,6 @@ services:
       args:
         user: hunt-board
         uid: 1000
-    image: hunt-board-testing
-    container_name: hunt-board-app-testing
     working_dir: /var/www/
     volumes:
       - ./:/var/www
@@ -22,10 +20,9 @@ services:
 
   db.testing:
     image: postgres:16-alpine
-    container_name: hunt-board-db-testing
     restart: unless-stopped
     ports:
-      - "127.0.0.1:54330:5432"
+      - "127.0.0.1:${FORWARD_TEST_DB_PORT:-54330}:5432"
     environment:
       - POSTGRES_DB=hunt-board_test
       - POSTGRES_USER=user
@@ -33,7 +30,7 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d project_os_test"]
+      test: ["CMD-SHELL", "pg_isready -U user -d hunt-board_test"]
       interval: 5s
       timeout: 5s
       retries: 5

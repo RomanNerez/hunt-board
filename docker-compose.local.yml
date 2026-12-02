@@ -2,7 +2,6 @@ services:
   mailhog:
     restart: always
     build: docker-compose/mailhog
-    image: hunt-board-mailhog
     networks:
       - hunt-board
 

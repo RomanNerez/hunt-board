@@ -6,8 +6,6 @@ services:
         uid: 1001
       context: docker-compose/app
       dockerfile: Dockerfile
-    image: hunt-board
-    container_name: hunt-board-app
     restart: unless-stopped
     working_dir: /var/www/
     extra_hosts:
@@ -22,7 +20,6 @@ services:
 
   nginx:
     image: nginx
-    container_name: hunt-board-nginx
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8000}:80"
@@ -37,7 +34,6 @@ services:
 
   db:
     image: postgres:16
-    container_name: hunt-board-db
     restart: unless-stopped
     volumes:
       - ./docker-compose/postgres:/var/lib/postgresql/data
@@ -48,7 +44,6 @@ services:
 
   redis:
     image: redis:alpine
-    container_name: hunt-board-redis
     restart: unless-stopped
     command: >
       redis-server
@@ -61,7 +56,6 @@ services:
 
   gotenberg:
     image: gotenberg/gotenberg:8
-    container_name: hunt-board-gotenberg
     restart: unless-stopped
     networks:
       - hunt-board
@@ -73,8 +67,6 @@ services:
         uid: 1001
       context: docker-compose/supervisor
       dockerfile: Dockerfile
-    image: hunt-board-supervisor
-    container_name: hunt-board-supervisor
     restart: unless-stopped
     working_dir: /var/www/
     extra_hosts:
