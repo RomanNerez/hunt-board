@@ -2,6 +2,7 @@
 
 namespace App\Containers\AppSection\Resume\Tests\Unit\Tasks;
 
+use App\Containers\AppSection\Company\Models\Company;
 use App\Containers\AppSection\Resume\Enums\ResumeEmploymentType;
 use App\Containers\AppSection\Resume\Enums\ResumeLanguageLevel;
 use App\Containers\AppSection\Resume\Enums\ResumeLocale;
@@ -12,6 +13,7 @@ use App\Containers\AppSection\Resume\Models\ResumeExperienceProject;
 use App\Containers\AppSection\Resume\Models\ResumeLanguage;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
 use App\Containers\AppSection\Resume\Models\ResumeSkill;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tasks\BuildResumeDocumentTask;
 use App\Containers\AppSection\Resume\Tasks\FindUserResumeTask;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
@@ -22,7 +24,9 @@ use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentLink;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentProject;
 use App\Containers\AppSection\Resume\Values\Pdf\ResumeDocumentSkill;
 use App\Containers\AppSection\Stack\Models\Stack;
+use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(BuildResumeDocumentTask::class)]
 final class BuildResumeDocumentTaskTest extends UnitTestCase
@@ -90,6 +94,50 @@ final class BuildResumeDocumentTaskTest extends UnitTestCase
 
         $this->assertMatchesRegularExpression('/^[A-Za-z_]+_CV_UA\.pdf$/', $fileName);
         $this->assertSame('Roman_Nerez_CV_UA.pdf', $fileName);
+    }
+
+    /**
+     * @return list<array{string, bool, string}>
+     */
+    public static function companyFileNameProvider(): array
+    {
+        return [
+            ['MacPaw', false, 'Roman_Nerez_CV_EN_MacPaw.pdf'],
+            ['Grammarly, Inc.', false, 'Roman_Nerez_CV_EN_Grammarly_Inc.pdf'],
+            ['Монобанк', true, 'Roman_Nerez_CV_UA_Monobank.pdf'],
+            ['—', false, 'Roman_Nerez_CV_EN.pdf'],
+        ];
+    }
+
+    /**
+     * @param string $companyName
+     * @param bool $isUkrainian
+     * @param string $expectedFileName
+     *
+     * @return void
+     */
+    #[DataProvider('companyFileNameProvider')]
+    public function testApplicationFileNameEndsWithVacancyCompany(string $companyName, bool $isUkrainian, string $expectedFileName): void
+    {
+        $factory = Resume::factory()->application();
+        $resume = ($isUkrainian ? $factory->ukrainian() : $factory)->createOne(['first_name' => 'Roman', 'last_name' => 'Nerez']);
+        $company = Company::factory()->createOne(['name' => $companyName]);
+        VacancyResume::factory()->createOne([
+            'resume_id' => $resume->id,
+            'vacancy_id' => Vacancy::factory()->createOne(['company_id' => $company->id])->id,
+        ]);
+
+        $this->assertSame($expectedFileName, $this->build($resume)->fileName);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMasterFileNameHasNoCompany(): void
+    {
+        $resume = Resume::factory()->master()->createOne(['first_name' => 'Roman', 'last_name' => 'Nerez']);
+
+        $this->assertSame('Roman_Nerez_CV_EN.pdf', $this->build($resume)->fileName);
     }
 
     /**

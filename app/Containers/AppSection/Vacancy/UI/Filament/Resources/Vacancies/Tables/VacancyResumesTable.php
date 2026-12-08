@@ -32,7 +32,7 @@ final class VacancyResumesTable
      * @var list<string>
      */
     private const RELATIONS = [
-        'vacancyResume',
+        'vacancyResume.vacancy.company',
         'links',
         'skills.stacks',
         'experiences.projects.stacks',

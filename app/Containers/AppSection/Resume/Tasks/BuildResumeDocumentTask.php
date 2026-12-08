@@ -309,12 +309,37 @@ final class BuildResumeDocumentTask extends ParentTask
      */
     private function fileName(Resume $resume): string
     {
-        $slug = trim(preg_replace('/[^A-Za-z0-9]+/', '_', Str::ascii("{$resume->first_name} {$resume->last_name}")), '_');
-
         return implode('_', array_filter(
-            [$slug, 'CV', $resume->locale->fileSuffix()],
+            [
+                $this->slug("{$resume->first_name} {$resume->last_name}"),
+                'CV',
+                $resume->locale->fileSuffix(),
+                $this->companySlug($resume),
+            ],
             static fn (string $part): bool => '' !== $part,
         )) . '.pdf';
+    }
+
+    /**
+     * @param Resume $resume
+     *
+     * @return string
+     */
+    private function companySlug(Resume $resume): string
+    {
+        $companyName = $resume->vacancyResume?->vacancy->company->name;
+
+        return null === $companyName ? '' : $this->slug($companyName);
+    }
+
+    /**
+     * @param string $value
+     *
+     * @return string
+     */
+    private function slug(string $value): string
+    {
+        return trim(preg_replace('/[^A-Za-z0-9]+/', '_', Str::ascii($value)), '_');
     }
 
     /**

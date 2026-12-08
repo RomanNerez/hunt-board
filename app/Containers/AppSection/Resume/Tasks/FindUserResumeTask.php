@@ -18,6 +18,7 @@ final class FindUserResumeTask extends ParentTask
         'experiences.projects.stacks',
         'educations',
         'languages',
+        'vacancyResume.vacancy.company',
     ];
 
     /**

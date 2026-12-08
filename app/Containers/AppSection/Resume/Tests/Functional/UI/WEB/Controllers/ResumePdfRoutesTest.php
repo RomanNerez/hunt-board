@@ -2,12 +2,15 @@
 
 namespace App\Containers\AppSection\Resume\Tests\Functional\UI\WEB\Controllers;
 
+use App\Containers\AppSection\Company\Models\Company;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\ResumeExperience;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Resume\UI\WEB\Controllers\DownloadResumePdfController;
 use App\Containers\AppSection\Resume\UI\WEB\Controllers\PreviewResumePdfController;
 use App\Containers\AppSection\User\Models\User;
+use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -63,6 +66,34 @@ final class ResumePdfRoutesTest extends FunctionalTestCase
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $fake->assertRespondedWithPdf(static fn (PdfBuilder $pdf): bool => $pdf->isDownload()
             && 'Roman_Nerez_CV_EN.pdf' === $pdf->downloadName);
+    }
+
+    /**
+     * @return void
+     */
+    public function testApplicationDownloadIsNamedAfterVacancyCompany(): void
+    {
+        $fake = Pdf::fake();
+        $resume = $this->actingAsOwnerOf($this->macPawApplication());
+
+        $this->get(route('resumes.pdf.download', ['resume' => $resume->id]))->assertOk();
+
+        $fake->assertRespondedWithPdf(static fn (PdfBuilder $pdf): bool => $pdf->isDownload()
+            && 'Roman_Nerez_CV_EN_MacPaw.pdf' === $pdf->downloadName);
+    }
+
+    /**
+     * @return void
+     */
+    public function testApplicationPreviewIsNamedAfterVacancyCompany(): void
+    {
+        $fake = Pdf::fake();
+        $resume = $this->actingAsOwnerOf($this->macPawApplication());
+
+        $this->get("/admin/resumes/{$resume->id}/pdf/preview")->assertOk();
+
+        $fake->assertRespondedWithPdf(static fn (PdfBuilder $pdf): bool => $pdf->isInline()
+            && 'Roman_Nerez_CV_EN_MacPaw.pdf' === $pdf->downloadName);
     }
 
     /**
@@ -146,6 +177,21 @@ final class ResumePdfRoutesTest extends FunctionalTestCase
         $resume = $this->actingAsOwnerOf(Resume::factory()->createOne());
 
         $this->get("/admin/resumes/{$resume->id}/pdf/download")->assertStatus(503);
+    }
+
+    /**
+     * @return Resume
+     */
+    private function macPawApplication(): Resume
+    {
+        $resume = Resume::factory()->application()->createOne(['first_name' => 'Roman', 'last_name' => 'Nerez']);
+        $company = Company::factory()->createOne(['name' => 'MacPaw']);
+        VacancyResume::factory()->createOne([
+            'resume_id' => $resume->id,
+            'vacancy_id' => Vacancy::factory()->createOne(['company_id' => $company->id])->id,
+        ]);
+
+        return $resume;
     }
 
     /**
