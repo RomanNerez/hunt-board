@@ -12,6 +12,7 @@ use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables\Resume
 use App\Containers\AppSection\User\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Js;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -54,6 +55,18 @@ final class ListResumesTest extends FunctionalTestCase
             ->assertCanNotSeeTableRecords([$foreign])
             ->assertSee(['Роман Нерез', 'PHP Developer'])
             ->assertDontSee('Чужий Користувач');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCardShowsRelativeCreationDateWithExactDateTooltip(): void
+    {
+        Carbon::setTestNow('2026-11-23 10:00:00');
+        Resume::factory()->master()->createOne(['user_id' => $this->user->id, 'created_at' => '2026-11-23 09:55:00']);
+
+        Livewire::test(ListResumes::class)
+            ->assertSee(['Створено 5 хвилин тому', '23.11.2026 09:55']);
     }
 
     /**

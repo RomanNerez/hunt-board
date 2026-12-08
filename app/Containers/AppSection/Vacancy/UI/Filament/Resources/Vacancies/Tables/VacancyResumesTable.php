@@ -18,7 +18,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
-use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -95,7 +95,8 @@ final class VacancyResumesTable
     {
         return TextColumn::make('vacancyResume.sent_at')
             ->label('Надіслано')
-            ->formatStateUsing(static fn (CarbonImmutable $state): string => 'Надіслано ' . $state->format('d.m.Y'))
+            ->formatStateUsing(static fn (CarbonImmutable $state): string => 'Надіслано ' . ResumesTable::dateForHumans($state))
+            ->tooltip(static fn (CarbonImmutable|null $state): string|null => $state?->format('d.m.Y H:i'))
             ->badge()
             ->color('success')
             ->icon(Heroicon::OutlinedPaperAirplane)
@@ -115,9 +116,10 @@ final class VacancyResumesTable
             ->modalDescription('Доки ви не скасуєте надсилання, це резюме та інші копії під цю вакансію не можна буде змінити чи видалити, а нові копії — створити.')
             ->modalSubmitActionLabel('Позначити')
             ->schema([
-                DatePicker::make('sent_at')
-                    ->label('Дата надсилання')
-                    ->default(static fn (): string => CarbonImmutable::today()->toDateString())
+                DateTimePicker::make('sent_at')
+                    ->label('Дата й час надсилання')
+                    ->seconds(false)
+                    ->default(static fn (): string => CarbonImmutable::now()->startOfMinute()->toDateTimeString())
                     ->required(),
             ])
             ->action(static function (Resume $record, array $data): void {

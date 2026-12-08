@@ -30,7 +30,7 @@ final class VacancyResumeSentActionsTest extends UnitTestCase
 
         app(MarkVacancyResumeSentAction::class)->run($link->resume_id, CarbonImmutable::parse('2026-11-25 14:30'));
 
-        $this->assertSame('2026-11-25', $link->refresh()->sent_at?->toDateString());
+        $this->assertSame('2026-11-25 14:30:00', $link->refresh()->sent_at?->toDateTimeString());
         $this->assertTrue($link->resume->refresh()->isSent());
         $this->assertNull($other->refresh()->sent_at);
     }

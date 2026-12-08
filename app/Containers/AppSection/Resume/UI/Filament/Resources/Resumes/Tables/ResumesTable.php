@@ -9,6 +9,7 @@ use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyR
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CreateResumeModalAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\PreviewResumeAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
+use Carbon\CarbonInterface;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Support\Enums\FontWeight;
@@ -75,7 +76,8 @@ final class ResumesTable
                     ...$extraHeaderColumns,
                     TextColumn::make('created_at')
                         ->label('Створено')
-                        ->dateTime('d.m.Y')
+                        ->formatStateUsing(static fn (CarbonInterface $state): string => 'Створено ' . self::dateForHumans($state))
+                        ->tooltip(static fn (CarbonInterface|null $state): string|null => $state?->format('d.m.Y H:i'))
                         ->icon(Heroicon::OutlinedCalendar)
                         ->color('gray')
                         ->alignEnd()
@@ -90,6 +92,16 @@ final class ResumesTable
                     ->wrap(),
             ])->space(2),
         ];
+    }
+
+    /**
+     * @param CarbonInterface $date
+     *
+     * @return string
+     */
+    public static function dateForHumans(CarbonInterface $date): string
+    {
+        return $date->diffForHumans(['parts' => 1, 'locale' => app()->getLocale()]);
     }
 
     /**

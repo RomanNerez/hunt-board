@@ -40,7 +40,7 @@ final class VacancyResume extends ParentModel
      * @var array<string, string>
      */
     protected $casts = [
-        'sent_at' => 'date',
+        'sent_at' => 'datetime',
     ];
 
     /**

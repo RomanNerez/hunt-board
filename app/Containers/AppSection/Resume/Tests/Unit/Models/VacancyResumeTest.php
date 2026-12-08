@@ -52,14 +52,14 @@ final class VacancyResumeTest extends UnitTestCase
     public function testVacancyListsItsResumesWithSentDate(): void
     {
         $vacancy = Vacancy::factory()->createOne();
-        $sent = VacancyResume::factory()->sent('2026-11-20')->createOne(['vacancy_id' => $vacancy->id]);
+        $sent = VacancyResume::factory()->sent('2026-11-20 09:15:00')->createOne(['vacancy_id' => $vacancy->id]);
         $draft = VacancyResume::factory()->createOne(['vacancy_id' => $vacancy->id]);
         VacancyResume::factory()->createOne();
 
         $resumes = $vacancy->resumes()->orderBy('resumes.id')->get();
 
         $this->assertSame([$sent->resume_id, $draft->resume_id], $resumes->modelKeys());
-        $this->assertSame('2026-11-20', $resumes->first()?->getRelationValue('pivot')?->getAttribute('sent_at'));
+        $this->assertSame('2026-11-20 09:15:00', $resumes->first()?->getRelationValue('pivot')?->getAttribute('sent_at'));
     }
 
     /**

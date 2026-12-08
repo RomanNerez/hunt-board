@@ -300,7 +300,7 @@ final class MigrationTest extends UnitTestCase
             'id' => 'int8',
             'vacancy_id' => 'int8',
             'resume_id' => 'int8',
-            'sent_at' => 'date',
+            'sent_at' => 'timestamp',
             'created_at' => 'timestamp',
             'updated_at' => 'timestamp',
         ]);

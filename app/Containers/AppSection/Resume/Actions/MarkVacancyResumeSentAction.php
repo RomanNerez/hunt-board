@@ -35,6 +35,6 @@ final class MarkVacancyResumeSentAction extends ParentAction
     {
         $this->ensureResumeIsNotLockedTask->run($resumeId);
 
-        return $this->updateVacancyResumeTask->run($resumeId, ['sent_at' => $sentAt->startOfDay()]);
+        return $this->updateVacancyResumeTask->run($resumeId, ['sent_at' => $sentAt]);
     }
 }

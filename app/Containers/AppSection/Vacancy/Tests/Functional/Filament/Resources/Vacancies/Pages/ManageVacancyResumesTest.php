@@ -109,10 +109,51 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
     public function testSentCopyShowsSentBadge(): void
     {
         $this->actingAs($this->user);
-        $this->copy(['first_name' => 'Роман', 'last_name' => 'Нерез'], '2026-11-20');
+        Carbon::setTestNow('2026-11-23 10:00:00');
+        $this->copy(['first_name' => 'Роман', 'last_name' => 'Нерез'], '2026-11-20 09:15:00');
 
         $this->resumesPage()
-            ->assertSee(['Роман Нерез', 'Надіслано 20.11.2026']);
+            ->assertSee(['Роман Нерез', 'Надіслано 3 дні тому', '20.11.2026 09:15']);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function sentDateProvider(): array
+    {
+        return [
+            'today' => ['2026-11-25 08:00:00', 'Надіслано 2 години тому'],
+            'yesterday' => ['2026-11-24 09:00:00', 'Надіслано 1 день тому'],
+            'two weeks ago' => ['2026-11-11 10:00:00', 'Надіслано 2 тижні тому'],
+        ];
+    }
+
+    /**
+     * @param string $sentAt
+     * @param string $badge
+     *
+     * @return void
+     */
+    #[DataProvider('sentDateProvider')]
+    public function testSentBadgeShowsRelativeDate(string $sentAt, string $badge): void
+    {
+        $this->actingAs($this->user);
+        Carbon::setTestNow('2026-11-25 10:00:00');
+        $this->copy([], $sentAt);
+
+        $this->resumesPage()->assertSee($badge);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCopyCardShowsRelativeCreationDate(): void
+    {
+        $this->actingAs($this->user);
+        Carbon::setTestNow('2026-11-23 10:00:00');
+        $this->copy(['created_at' => '2026-11-22 23:00:00']);
+
+        $this->resumesPage()->assertSee(['Створено 11 годин тому', '22.11.2026 23:00']);
     }
 
     /**
@@ -365,20 +406,20 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
     /**
      * @return void
      */
-    public function testMarkSentDefaultsToTodayAndStoresDate(): void
+    public function testMarkSentDefaultsToNowAndStoresDateTime(): void
     {
         $this->actingAs($this->user);
-        Carbon::setTestNow('2026-11-25 10:00:00');
+        Carbon::setTestNow('2026-11-25 10:30:45');
         $copy = $this->copy();
 
         $this->resumesPage()
             ->mountAction(TestAction::make('markSent')->table($copy))
-            ->assertSchemaStateSet(['sent_at' => '2026-11-25'])
+            ->assertSchemaStateSet(['sent_at' => '2026-11-25 10:30'])
             ->callMountedAction()
             ->assertHasNoFormErrors()
-            ->assertSee('Надіслано 25.11.2026');
+            ->assertSee(['Надіслано 45 секунд тому', '25.11.2026 10:30']);
 
-        $this->assertSame('2026-11-25', $copy->vacancyResume?->refresh()->sent_at?->toDateString());
+        $this->assertSame('2026-11-25 10:30:00', $copy->vacancyResume?->refresh()->sent_at?->toDateTimeString());
     }
 
     /**
@@ -406,7 +447,7 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
 
         $this->resumesPage()
             ->callAction(TestAction::make('unmarkSent')->table($copy))
-            ->assertDontSee('Надіслано 20.11.2026');
+            ->assertDontSee('Надіслано ');
 
         $this->assertNull($copy->vacancyResume?->refresh()->sent_at);
     }
