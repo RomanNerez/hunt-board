@@ -63,6 +63,20 @@ final class ApplicationActivityWidgetTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testShowsApplicationSentEarlierToday(): void
+    {
+        $this->createCopy($this->user, '2026-12-12 09:00:00');
+
+        $widget = Livewire::test(ApplicationActivityWidget::class)
+            ->assertSee('1 відгук за останній рік')
+            ->assertSeeHtml('title="1 відгук · 12 груд. 2026"');
+
+        $this->assertSame(1, $this->countActiveCells($widget->html()));
+    }
+
+    /**
+     * @return void
+     */
     public function testIgnoresApplicationsOfOtherUsers(): void
     {
         $this->createCopy(User::factory()->createOne(), '2026-12-10');

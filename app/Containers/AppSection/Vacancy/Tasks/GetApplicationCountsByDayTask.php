@@ -47,6 +47,6 @@ final class GetApplicationCountsByDayTask extends ParentTask
             ->where('resumes.user_id', $userId)
             ->whereNotNull('vacancy_resume.sent_at')
             ->groupBy('vacancy_resume.vacancy_id')
-            ->selectRaw('vacancy_resume.vacancy_id, min(vacancy_resume.sent_at) as applied_on');
+            ->selectRaw('vacancy_resume.vacancy_id, cast(min(vacancy_resume.sent_at) as date) as applied_on');
     }
 }

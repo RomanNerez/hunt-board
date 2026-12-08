@@ -43,6 +43,27 @@ final class GetApplicationCountsByDayTaskTest extends UnitTestCase
     /**
      * @return void
      */
+    public function testCountsVacanciesAppliedOnTheSameDayAtDifferentTimes(): void
+    {
+        $this->createCopy(Vacancy::factory()->createOne(), $this->user, '2026-12-10 09:15:00');
+        $this->createCopy(Vacancy::factory()->createOne(), $this->user, '2026-12-10 18:40:00');
+
+        $this->assertSame(['2026-12-10' => 2], $this->countsFor($this->user));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCountsApplicationSentDuringLastDayOfPeriod(): void
+    {
+        $this->createCopy(Vacancy::factory()->createOne(), $this->user, '2026-12-10 13:03:00');
+
+        $this->assertSame(['2026-12-10' => 1], $this->countsFor($this->user));
+    }
+
+    /**
+     * @return void
+     */
     public function testIgnoresUnsentCopies(): void
     {
         $this->createCopy(Vacancy::factory()->createOne(), $this->user);

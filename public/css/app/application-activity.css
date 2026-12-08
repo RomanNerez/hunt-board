@@ -5,11 +5,11 @@
 
 .hb-activity-grid {
     display: grid;
-    grid-template-columns: auto repeat(53, 12px);
-    grid-template-rows: auto repeat(7, 12px);
+    grid-template-columns: 1.5rem repeat(53, minmax(12px, 1fr));
+    grid-template-rows: auto repeat(7, auto);
     gap: 3px;
-    width: max-content;
-    margin-right: auto;
+    width: 100%;
+    min-width: calc(1.5rem + 53 * 15px);
     direction: ltr;
     font-size: 0.75rem;
     line-height: 1rem;
@@ -24,8 +24,9 @@
 .hb-activity-weekday {
     grid-column: 1;
     padding-right: 0.25rem;
+    align-self: center;
     font-size: 0.625rem;
-    line-height: 12px;
+    line-height: 1;
 }
 
 .hb-activity-cell {
@@ -34,6 +35,12 @@
     height: 12px;
     border-radius: 2px;
     background-color: var(--gray-100);
+}
+
+.hb-activity-grid .hb-activity-cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
 }
 
 .hb-activity-cell[data-level="1"] {
