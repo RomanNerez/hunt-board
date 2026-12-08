@@ -4,24 +4,13 @@ namespace App\Containers\AppSection\Resume\Tasks;
 
 use App\Containers\AppSection\Resume\Enums\ResumeLocale;
 use App\Containers\AppSection\Resume\Support\ResumeJsonRules;
+use App\Containers\AppSection\Resume\Support\ResumeJsonSyntax;
 use App\Ship\Parents\Tasks\Task as ParentTask;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
-use function Safe\preg_match;
-
 final class ParseResumeJsonTask extends ParentTask
 {
-    /**
-     * @var string
-     */
-    public const ERROR_KEY = 'json';
-
-    /**
-     * @var string
-     */
-    public const INVALID_JSON_MESSAGE = 'Некоректний JSON';
-
     /**
      * @param string $json
      *
@@ -31,12 +20,12 @@ final class ParseResumeJsonTask extends ParentTask
      */
     public function run(string $json): array
     {
-        $data = $this->decode($this->withoutFence($json));
+        $data = $this->decode(...ResumeJsonSyntax::withoutFence($json));
 
         $validator = Validator::make($data, ResumeJsonRules::rules());
 
         if ($validator->fails()) {
-            throw ValidationException::withMessages([self::ERROR_KEY => $this->messages($validator->errors()->messages())]);
+            throw ValidationException::withMessages([ResumeJsonSyntax::ERROR_KEY => $this->messages($validator->errors()->messages())]);
         }
 
         return $this->normalize($data);
@@ -44,49 +33,28 @@ final class ParseResumeJsonTask extends ParentTask
 
     /**
      * @param string $json
-     *
-     * @return string
-     */
-    private function withoutFence(string $json): string
-    {
-        $trimmed = trim($json);
-
-        preg_match('/\A```[\w-]*\s*(.*?)\s*```\z/s', $trimmed, $matches);
-
-        return $matches[1] ?? $trimmed;
-    }
-
-    /**
-     * @param string $json
+     * @param int $lineOffset
      *
      * @return array<string, mixed>
      *
      * @throws ValidationException
      */
-    private function decode(string $json): array
+    private function decode(string $json, int $lineOffset): array
     {
         try {
             $root = json_decode($json, flags: JSON_THROW_ON_ERROR);
 
-            if (!$root instanceof \stdClass) {
-                throw $this->invalidJson();
-            }
-
             /** @var array<string, mixed> $data */
             $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-
-            return $data;
         } catch (\JsonException) {
-            throw $this->invalidJson();
+            throw ResumeJsonSyntax::syntaxError($json, $lineOffset);
         }
-    }
 
-    /**
-     * @return ValidationException
-     */
-    private function invalidJson(): ValidationException
-    {
-        return ValidationException::withMessages([self::ERROR_KEY => self::INVALID_JSON_MESSAGE]);
+        if (!$root instanceof \stdClass) {
+            throw ResumeJsonSyntax::invalidJson();
+        }
+
+        return $data;
     }
 
     /**

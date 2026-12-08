@@ -15,6 +15,7 @@ use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Tables\Vac
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\CodeEditor;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Js;
 use Livewire\Features\SupportTesting\Testable;
@@ -384,13 +385,26 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testJsonFieldIsCodeEditor(): void
+    {
+        $this->actingAs($this->user);
+
+        $this->resumesPage()
+            ->mountAction(TestAction::make('createVacancyResumeFromJson'))
+            ->assertFormFieldExists('json', 'mountedActionSchema0', static fn (mixed $field): bool => $field instanceof CodeEditor);
+    }
+
+    /**
+     * @return void
+     */
     public function testInvalidJsonCreatesNoCopy(): void
     {
         $this->actingAs($this->user);
 
         $this->resumesPage()
             ->callAction(TestAction::make('createVacancyResumeFromJson'), data: ['json' => '{"last_name": "Нерез"}'])
-            ->assertHasFormErrors(['json']);
+            ->assertHasFormErrors(['json'])
+            ->assertSchemaStateSet(['json' => "{\n    \"last_name\": \"Нерез\"\n}"], 'mountedActionSchema0');
 
         $this->assertDatabaseCount('vacancy_resume', 0);
         $this->assertDatabaseCount(Resume::class, 0);

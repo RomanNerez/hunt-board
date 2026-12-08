@@ -101,10 +101,8 @@ final class ParseResumeJsonTaskTest extends UnitTestCase
     public static function invalidJsonProvider(): array
     {
         return [
-            'синтаксична помилка' => ['{"first_name": "Роман",'],
             'корінь-масив' => ['[]'],
             'корінь-рядок' => ['"Роман"'],
-            'порожній текст' => [''],
         ];
     }
 
@@ -117,6 +115,23 @@ final class ParseResumeJsonTaskTest extends UnitTestCase
     public function testRejectsInvalidJson(string $json): void
     {
         $this->assertSame(['Некоректний JSON'], $this->errors($json));
+    }
+
+    /**
+     * @return void
+     */
+    public function testSyntaxErrorNamesLineAndPosition(): void
+    {
+        $this->assertSame(['Некоректний JSON: рядок 1, позиція 24'], $this->errors('{"first_name": "Роман",'));
+        $this->assertSame(['Некоректний JSON: рядок 1, позиція 1'], $this->errors(''));
+    }
+
+    /**
+     * @return void
+     */
+    public function testSyntaxErrorInsideFenceCountsFenceLine(): void
+    {
+        $this->assertSame(['Некоректний JSON: рядок 4'], $this->errors("```json\n{\n\"first_name\": \"Роман\",\n}\n```"));
     }
 
     /**

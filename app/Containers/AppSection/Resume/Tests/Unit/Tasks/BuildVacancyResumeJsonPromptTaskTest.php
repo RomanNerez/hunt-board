@@ -49,6 +49,18 @@ final class BuildVacancyResumeJsonPromptTaskTest extends UnitTestCase
     }
 
     /**
+     * @return void
+     */
+    public function testPromptAsksForStrictJsonInCodeBlock(): void
+    {
+        $prompt = app(BuildVacancyResumeJsonPromptTask::class)->run($this->vacancy(), Resume::factory()->createOne());
+
+        $this->assertStringContainsString('Подвійні лапки всередині рядка екрануй як \"', $prompt);
+        $this->assertStringContainsString('без Markdown-розмітки на кшталт [текст](адреса)', $prompt);
+        $this->assertStringContainsString('Виведи його одним блоком коду з позначкою json', $prompt);
+    }
+
+    /**
      * @return Vacancy
      */
     private function vacancy(): Vacancy

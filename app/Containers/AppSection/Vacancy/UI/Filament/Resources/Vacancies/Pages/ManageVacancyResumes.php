@@ -6,7 +6,7 @@ use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeAction;
 use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeFromJsonAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
-use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas\ResumeJsonTextarea;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas\ResumeJsonEditor;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Tables\VacancyResumesTable;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
@@ -147,8 +147,9 @@ final class ManageVacancyResumes extends ManageRelatedRecords
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalSubmitActionLabel('Створити')
             ->schema([
-                ResumeJsonTextarea::make(),
+                ResumeJsonEditor::make(),
             ])
+            ->beforeFormValidated(ResumeJsonEditor::formatBeforeValidation())
             ->action(function (array $data): void {
                 /** @var string $json */
                 $json = $data['json'];

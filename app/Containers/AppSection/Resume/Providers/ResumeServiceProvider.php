@@ -17,6 +17,7 @@ final class ResumeServiceProvider extends ParentServiceProvider
     {
         FilamentAsset::register([
             Css::make('resume-cards', __DIR__ . '/../UI/WEB/Assets/css/resume-cards.css'),
+            Css::make('json-editor', __DIR__ . '/../UI/WEB/Assets/css/json-editor.css'),
         ]);
 
         Relation::morphMap([
