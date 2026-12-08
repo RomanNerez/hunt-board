@@ -105,7 +105,8 @@
         background: #ffffff;
         border: 0.3mm solid #e2e8f0;
         border-radius: 1mm;
-        break-inside: avoid;
+        -webkit-box-decoration-break: clone;
+        box-decoration-break: clone;
     }
 
     .card__head {
@@ -113,6 +114,7 @@
         justify-content: space-between;
         align-items: baseline;
         gap: 4mm;
+        break-after: avoid;
     }
 
     .card__title {
@@ -160,12 +162,15 @@
         color: #0f172a;
         font-size: 10.5pt;
         font-weight: 700;
+        break-after: avoid;
     }
 
     .card__project-role {
         margin-top: 0.5mm;
         color: #475569;
         font-size: 9.5pt;
+        break-after: avoid;
+        break-inside: avoid;
     }
 
     .card__project-role strong {
@@ -195,6 +200,15 @@
         margin-bottom: 0.8mm;
     }
 
+    .card__description li {
+        break-inside: avoid;
+    }
+
+    .card__description p {
+        orphans: 2;
+        widows: 2;
+    }
+
     .summary li p,
     .card__description li p {
         margin: 0;
@@ -208,6 +222,8 @@
         margin-top: 1mm;
         color: #475569;
         font-size: 9pt;
+        break-before: avoid;
+        break-inside: avoid;
     }
 
     .card__stack strong {
