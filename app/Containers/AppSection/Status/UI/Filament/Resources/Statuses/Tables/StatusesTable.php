@@ -10,8 +10,10 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
@@ -35,8 +37,22 @@ final class StatusesTable
                     ->formatStateUsing(static fn (Status $record): HtmlString => $record->color->renderBadge($record->name))
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('stage')
+                    ->label('Етап')
+                    ->badge(),
+                IconColumn::make('requires_event_date')
+                    ->label('Дата події')
+                    ->boolean(),
+                TextColumn::make('follow_up_days')
+                    ->label('Нагадати через')
+                    ->suffix(' дн')
+                    ->placeholder('—'),
             ])
-            ->defaultSort('name')
+            ->defaultSort(static function (Builder $query): Builder {
+                $query->getQuery()->orderBy('sort')->orderBy('name');
+
+                return $query;
+            })
             ->recordActions([
                 EditAction::make()
                     ->using(static function (Status $record, array $data): Status {

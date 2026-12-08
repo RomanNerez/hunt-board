@@ -24,6 +24,7 @@ final class ManageStatusesLocalizationTest extends FunctionalTestCase
     {
         parent::setUp();
 
+        Status::query()->delete();
         $this->actingAs(User::factory()->createOne());
     }
 

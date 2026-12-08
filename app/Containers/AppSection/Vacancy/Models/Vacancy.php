@@ -33,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Currency|null $currency
  * @property CarbonImmutable|null $applied_at
  * @property CarbonImmutable|null $next_action_at
+ * @property CarbonImmutable|null $event_at
+ * @property CarbonImmutable|null $status_changed_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property Company $company
@@ -67,6 +69,8 @@ final class Vacancy extends ParentModel
         'salary_max',
         'currency',
         'next_action_at',
+        'event_at',
+        'status_changed_at',
     ];
 
     /**
@@ -79,6 +83,8 @@ final class Vacancy extends ParentModel
         'salary_max' => 'integer',
         'applied_at' => 'datetime',
         'next_action_at' => 'datetime',
+        'event_at' => 'datetime',
+        'status_changed_at' => 'datetime',
     ];
 
     /**

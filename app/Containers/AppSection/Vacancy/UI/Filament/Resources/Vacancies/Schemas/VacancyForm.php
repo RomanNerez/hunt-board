@@ -11,7 +11,6 @@ use App\Containers\AppSection\Vacancy\Enums\Currency;
 use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\VacancySource\UI\Filament\Resources\VacancySources\Schemas\VacancySourcesRepeater;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -40,12 +39,8 @@ final class VacancyForm
                             ->maxLength(255)
                             ->columnSpanFull(),
                         self::companySelect(),
-                        Select::make('status_id')
-                            ->label('Статус')
-                            ->relationship('status', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->required(),
+                        VacancyStatusDateFields::statusSelect()
+                            ->hiddenOn('edit'),
                         TextInput::make('location')
                             ->label('Локація')
                             ->maxLength(255),
@@ -85,9 +80,7 @@ final class VacancyForm
                     ->columnSpanFull(),
                 Section::make('Дати')
                     ->schema([
-                        DateTimePicker::make('next_action_at')
-                            ->label('Наступна дія')
-                            ->seconds(false),
+                        ...VacancyStatusDateFields::make(),
                     ])
                     ->columns(2)
                     ->columnSpanFull(),

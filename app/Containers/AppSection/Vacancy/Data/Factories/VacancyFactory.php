@@ -31,6 +31,7 @@ final class VacancyFactory extends ParentFactory
             'company_id' => Company::factory(),
             'status_id' => Status::factory(),
             'title' => fake()->jobTitle(),
+            'status_changed_at' => now(),
         ];
     }
 
@@ -49,6 +50,7 @@ final class VacancyFactory extends ParentFactory
                 'salary_min' => $salaryMin,
                 'salary_max' => $salaryMin + 1500,
                 'currency' => fake()->randomElement(Currency::cases()),
+                'event_at' => fake()->dateTimeBetween('now', '+2 weeks'),
                 'next_action_at' => fake()->dateTimeBetween('now', '+1 month'),
             ];
         })->hasAttached(VacancySource::factory()->count(2), static fn (): array => ['url' => fake()->url()]);

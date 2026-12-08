@@ -5,6 +5,7 @@ namespace App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Page
 use App\Containers\AppSection\Vacancy\Actions\DeleteVacancyAction;
 use App\Containers\AppSection\Vacancy\Actions\UpdateVacancyAction;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
+use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\ChangeStatusAction;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
 use App\Containers\AppSection\VacancySource\UI\Filament\Resources\VacancySources\Schemas\VacancySourcesRepeater;
 use Filament\Actions\Action;
@@ -32,6 +33,7 @@ final class ViewVacancy extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            ChangeStatusAction::make(),
             EditAction::make()
                 ->slideOver()
                 ->modalHeading('Редагувати вакансію')

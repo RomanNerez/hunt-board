@@ -3,12 +3,15 @@
 namespace App\Containers\AppSection\Vacancy\Tests\Unit\Actions;
 
 use App\Containers\AppSection\Company\Models\Company;
+use App\Containers\AppSection\Status\Enums\StatusStage;
 use App\Containers\AppSection\Status\Models\Status;
 use App\Containers\AppSection\Vacancy\Actions\CreateVacancyAction;
 use App\Containers\AppSection\Vacancy\Enums\Currency;
 use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\Vacancy\Tests\UnitTestCase;
 use App\Containers\AppSection\VacancySource\Models\VacancySource;
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(CreateVacancyAction::class)]
@@ -19,6 +22,7 @@ final class CreateVacancyActionTest extends UnitTestCase
      */
     public function testCreatesVacancyWithRequiredAttributesOnly(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
         $macPaw = Company::factory()->createOne(['name' => 'MacPaw']);
         $applied = Status::factory()->createOne(['name' => 'Applied']);
 
@@ -41,7 +45,66 @@ final class CreateVacancyActionTest extends UnitTestCase
             'work_format' => null,
             'salary_min' => null,
             'currency' => null,
+            'event_at' => null,
+            'next_action_at' => null,
         ]);
+        $this->assertSame('2026-12-10 10:00:00', $vacancy->status_changed_at?->toDateTimeString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreatesVacancyWithEventDateAndSuggestedNextAction(): void
+    {
+        $screening = Status::factory()->stage(StatusStage::INTERVIEWING)->requiresEventDate()->followUpDays(3)->createOne(['name' => 'Screening']);
+
+        $vacancy = app(CreateVacancyAction::class)->run([
+            'company_id' => Company::factory()->createOne()->id,
+            'status_id' => $screening->id,
+            'title' => 'PHP Developer',
+            'event_at' => '2026-12-12 14:00:00',
+        ]);
+
+        $this->assertSame('2026-12-12 14:00:00', $vacancy->event_at?->toDateTimeString());
+        $this->assertSame('2026-12-15 14:00:00', $vacancy->next_action_at?->toDateTimeString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testRejectsVacancyWithoutRequiredEventDate(): void
+    {
+        $screening = Status::factory()->stage(StatusStage::INTERVIEWING)->requiresEventDate()->createOne(['name' => 'Screening']);
+
+        try {
+            app(CreateVacancyAction::class)->run([
+                'company_id' => Company::factory()->createOne()->id,
+                'status_id' => $screening->id,
+                'title' => 'PHP Developer',
+            ]);
+            $this->fail('Vacancy without required event date was created.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('event_at', $exception->errors());
+        }
+
+        $this->assertDatabaseMissing('vacancies', ['title' => 'PHP Developer']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testIgnoresStatusChangedAtFromInput(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
+
+        $vacancy = app(CreateVacancyAction::class)->run([
+            'company_id' => Company::factory()->createOne()->id,
+            'status_id' => Status::factory()->createOne()->id,
+            'title' => 'PHP Developer',
+            'status_changed_at' => '2020-01-01 00:00:00',
+        ]);
+
+        $this->assertSame('2026-12-10 10:00:00', $vacancy->status_changed_at?->toDateTimeString());
     }
 
     /**

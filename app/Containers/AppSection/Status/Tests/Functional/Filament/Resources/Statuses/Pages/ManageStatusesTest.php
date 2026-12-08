@@ -3,9 +3,11 @@
 namespace App\Containers\AppSection\Status\Tests\Functional\Filament\Resources\Statuses\Pages;
 
 use App\Containers\AppSection\Status\Enums\StatusColor;
+use App\Containers\AppSection\Status\Enums\StatusStage;
 use App\Containers\AppSection\Status\Models\Status;
 use App\Containers\AppSection\Status\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Status\UI\Filament\Resources\Statuses\Pages\ManageStatuses;
+use App\Containers\AppSection\Status\UI\Filament\Resources\Statuses\Schemas\StatusForm;
 use App\Containers\AppSection\Status\UI\Filament\Resources\Statuses\Tables\StatusesTable;
 use App\Containers\AppSection\User\Models\User;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
@@ -21,6 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(ManageStatuses::class)]
 #[CoversClass(StatusesTable::class)]
+#[CoversClass(StatusForm::class)]
 final class ManageStatusesTest extends FunctionalTestCase
 {
     /**
@@ -30,6 +33,7 @@ final class ManageStatusesTest extends FunctionalTestCase
     {
         parent::setUp();
 
+        Status::query()->delete();
         $this->actingAs(User::factory()->createOne());
     }
 
@@ -196,11 +200,170 @@ final class ManageStatusesTest extends FunctionalTestCase
     public function testCreatesStatusInModal(): void
     {
         Livewire::test(ManageStatuses::class)
-            ->callAction(TestAction::make('create'), data: ['name' => 'Interview', 'color' => 'blue'])
+            ->callAction(TestAction::make('create'), data: ['name' => 'Interview', 'color' => 'blue', 'stage' => 'interviewing'])
             ->assertHasNoFormErrors()
             ->assertNotified();
 
-        $this->assertDatabaseHas(Status::class, ['name' => 'Interview', 'color' => 'blue']);
+        $this->assertDatabaseHas(Status::class, [
+            'name' => 'Interview',
+            'color' => 'blue',
+            'stage' => 'interviewing',
+            'requires_event_date' => false,
+            'follow_up_days' => null,
+            'sort' => 0,
+        ]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreatesStatusWithStageAndDateRules(): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('create'), data: [
+                'name' => 'Технічна співбесіда',
+                'color' => 'violet',
+                'stage' => 'interviewing',
+                'requires_event_date' => true,
+                'follow_up_days' => 3,
+                'sort' => 50,
+            ])
+            ->assertHasNoFormErrors();
+
+        $status = Status::query()->where('name', 'Технічна співбесіда')->sole();
+
+        $this->assertSame(StatusStage::INTERVIEWING, $status->stage);
+        $this->assertTrue($status->requires_event_date);
+        $this->assertSame(3, $status->follow_up_days);
+        $this->assertSame(50, $status->sort);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateRejectsMissingStage(): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('create'), data: ['name' => 'Interview', 'color' => 'blue', 'stage' => null])
+            ->assertHasFormErrors(['stage' => 'required']);
+
+        $this->assertDatabaseCount(Status::class, 0);
+    }
+
+    /**
+     * @return list<array{int}>
+     */
+    public static function followUpDaysOutOfRangeProvider(): array
+    {
+        return [
+            [0],
+            [400],
+        ];
+    }
+
+    /**
+     * @param int $days
+     *
+     * @return void
+     */
+    #[DataProvider('followUpDaysOutOfRangeProvider')]
+    public function testCreateRejectsFollowUpDaysOutOfRange(int $days): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('create'), data: ['name' => 'Відгукнувся', 'color' => 'blue', 'stage' => 'applied', 'follow_up_days' => $days])
+            ->assertHasFormErrors(['follow_up_days']);
+
+        $this->assertDatabaseCount(Status::class, 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateRejectsFollowUpDaysForFinalStage(): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('create'), data: ['name' => 'Прийнято', 'color' => 'lime', 'stage' => 'hired', 'follow_up_days' => 3])
+            ->assertHasFormErrors(['follow_up_days' => 'prohibited']);
+
+        $this->assertDatabaseCount(Status::class, 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateRejectsEventDateForFinalStage(): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('create'), data: ['name' => 'Відмова', 'color' => 'red', 'stage' => 'rejected', 'requires_event_date' => true])
+            ->assertHasFormErrors(['requires_event_date' => 'declined']);
+
+        $this->assertDatabaseCount(Status::class, 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testFinalStageHidesDateRules(): void
+    {
+        Livewire::test(ManageStatuses::class)
+            ->mountAction(TestAction::make('create'))
+            ->fillForm(['stage' => 'interviewing'])
+            ->assertFormFieldVisible('requires_event_date')
+            ->assertFormFieldVisible('follow_up_days')
+            ->fillForm(['stage' => 'ghosted'])
+            ->assertFormFieldHidden('requires_event_date')
+            ->assertFormFieldHidden('follow_up_days');
+    }
+
+    /**
+     * @return void
+     */
+    public function testSwitchingToFinalStageClearsDateRules(): void
+    {
+        $status = Status::factory()->stage(StatusStage::INTERVIEWING)->requiresEventDate()->followUpDays(3)->createOne(['name' => 'Interview']);
+
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('edit')->table($status), data: ['stage' => 'rejected'])
+            ->assertHasNoFormErrors();
+
+        $status->refresh();
+
+        $this->assertSame(StatusStage::REJECTED, $status->stage);
+        $this->assertFalse($status->requires_event_date);
+        $this->assertNull($status->follow_up_days);
+    }
+
+    /**
+     * @return void
+     */
+    public function testEditChangesFollowUpDays(): void
+    {
+        $status = Status::factory()->stage(StatusStage::APPLIED)->followUpDays(7)->createOne(['name' => 'Відгукнувся']);
+
+        Livewire::test(ManageStatuses::class)
+            ->callAction(TestAction::make('edit')->table($status), data: ['follow_up_days' => 5])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(5, $status->refresh()->follow_up_days);
+    }
+
+    /**
+     * @return void
+     */
+    public function testTableShowsStageAndDateRulesOrderedBySortThenName(): void
+    {
+        $offer = Status::factory()->stage(StatusStage::OFFER)->followUpDays(2)->createOne(['name' => 'Офер', 'sort' => 70]);
+        $screening = Status::factory()->stage(StatusStage::INTERVIEWING)->requiresEventDate()->followUpDays(3)->createOne(['name' => 'HR-скринінг', 'sort' => 30]);
+        $applied = Status::factory()->stage(StatusStage::APPLIED)->createOne(['name' => 'Відгукнувся', 'sort' => 30]);
+
+        Livewire::test(ManageStatuses::class)
+            ->assertCanSeeTableRecords([$screening, $applied, $offer], inOrder: true)
+            ->assertTableColumnVisible('stage')
+            ->assertTableColumnVisible('requires_event_date')
+            ->assertTableColumnVisible('follow_up_days')
+            ->assertTableColumnFormattedStateSet('stage', 'Співбесіди', $screening)
+            ->assertTableColumnStateSet('requires_event_date', true, $screening)
+            ->assertSeeText('3 дн');
     }
 
     /**
@@ -209,8 +372,8 @@ final class ManageStatusesTest extends FunctionalTestCase
     public function testCreateRejectsEmptyNameAndColor(): void
     {
         Livewire::test(ManageStatuses::class)
-            ->callAction(TestAction::make('create'), data: ['name' => '', 'color' => null])
-            ->assertHasFormErrors(['name' => 'required', 'color' => 'required'])
+            ->callAction(TestAction::make('create'), data: ['name' => '', 'color' => null, 'stage' => null])
+            ->assertHasFormErrors(['name' => 'required', 'color' => 'required', 'stage' => 'required'])
             ->assertNotNotified();
 
         $this->assertDatabaseCount(Status::class, 0);

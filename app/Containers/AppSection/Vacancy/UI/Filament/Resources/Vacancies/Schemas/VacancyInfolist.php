@@ -68,8 +68,16 @@ final class VacancyInfolist
                             ->state(static fn (Vacancy $record): CarbonImmutable|null => $record->appliedAtFor((int) Auth::id()))
                             ->date('d.m.Y')
                             ->placeholder('—'),
+                        TextEntry::make('status_changed_at')
+                            ->label('Статус змінено')
+                            ->dateTime('d.m.Y H:i')
+                            ->placeholder('—'),
+                        TextEntry::make('event_at')
+                            ->label('Подія')
+                            ->dateTime('d.m.Y H:i')
+                            ->placeholder('—'),
                         TextEntry::make('next_action_at')
-                            ->label('Наступна дія')
+                            ->label('Нагадати')
                             ->dateTime('d.m.Y H:i')
                             ->placeholder('—'),
                     ])

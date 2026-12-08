@@ -3,10 +3,14 @@
 namespace App\Containers\AppSection\Status\UI\Filament\Resources\Statuses\Schemas;
 
 use App\Containers\AppSection\Status\Enums\StatusColor;
+use App\Containers\AppSection\Status\Enums\StatusStage;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Enum;
@@ -39,8 +43,53 @@ final class StatusForm
                     ->live(),
                 Html::make(static fn (Get $get): HtmlString => self::preview($get('name'), $get('color')))
                     ->key('preview'),
+                Select::make('stage')
+                    ->label('Етап')
+                    ->options(StatusStage::class)
+                    ->enum(StatusStage::class)
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(static function (mixed $state, Set $set): void {
+                        if (self::isFinalStage($state)) {
+                            $set('requires_event_date', false);
+                            $set('follow_up_days', null);
+                        }
+                    }),
+                Toggle::make('requires_event_date')
+                    ->label('Потребує дати події')
+                    ->default(false)
+                    ->hidden(static fn (Get $get): bool => self::isFinalStage($get('stage')))
+                    ->dehydratedWhenHidden()
+                    ->rules(static fn (Get $get): array => self::isFinalStage($get('stage')) ? ['declined'] : []),
+                TextInput::make('follow_up_days')
+                    ->label('Нагадати через')
+                    ->integer()
+                    ->minValue(1)
+                    ->maxValue(365)
+                    ->suffix('дн')
+                    ->nullable()
+                    ->hidden(static fn (Get $get): bool => self::isFinalStage($get('stage')))
+                    ->dehydratedWhenHidden()
+                    ->rules(static fn (Get $get): array => self::isFinalStage($get('stage')) ? ['prohibited'] : []),
+                TextInput::make('sort')
+                    ->label('Порядок')
+                    ->integer()
+                    ->default(0)
+                    ->required(),
             ])
             ->columns(1);
+    }
+
+    /**
+     * @param mixed $stage
+     *
+     * @return bool
+     */
+    private static function isFinalStage(mixed $stage): bool
+    {
+        $statusStage = $stage instanceof StatusStage ? $stage : StatusStage::tryFrom(is_string($stage) ? $stage : '');
+
+        return $statusStage?->isFinal() ?? false;
     }
 
     /**

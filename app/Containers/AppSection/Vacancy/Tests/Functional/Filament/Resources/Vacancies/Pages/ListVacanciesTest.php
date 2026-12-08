@@ -20,6 +20,7 @@ use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyRes
 use App\Containers\AppSection\VacancySource\Models\VacancySource;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -316,6 +317,85 @@ final class ListVacanciesTest extends FunctionalTestCase
         $this->assertSame(WorkFormat::REMOTE, $vacancy->work_format);
         $this->assertSame(5500, $vacancy->salary_max);
         $this->assertDatabaseMissing('vacancy_vacancy_source', ['vacancy_id' => $vacancy->id]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreatesVacancyWithInterviewDateAndSuggestedReminder(): void
+    {
+        $screening = $this->starterStatus('HR-скринінг');
+
+        Livewire::test(ListVacancies::class)
+            ->mountAction(TestAction::make('create'))
+            ->fillForm([...$this->validData(), 'status_id' => $screening->id])
+            ->assertFormFieldVisible('event_at', 'mountedActionSchema0')
+            ->fillForm(['event_at' => '2026-12-12 14:00:00'])
+            ->assertSchemaStateSet(['next_action_at' => '2026-12-15 14:00'], 'mountedActionSchema0')
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $vacancy = Vacancy::query()->where('title', 'Senior PHP Developer')->sole();
+
+        $this->assertSame($screening->id, $vacancy->status_id);
+        $this->assertSame('2026-12-12 14:00:00', $vacancy->event_at?->toDateTimeString());
+        $this->assertSame('2026-12-15 14:00:00', $vacancy->next_action_at?->toDateTimeString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateRejectsMissingRequiredEventDate(): void
+    {
+        Livewire::test(ListVacancies::class)
+            ->callAction(TestAction::make('create'), data: [...$this->validData(), 'status_id' => $this->starterStatus('HR-скринінг')->id])
+            ->assertHasFormErrors(['event_at' => 'required']);
+
+        $this->assertDatabaseMissing(Vacancy::class, ['title' => 'Senior PHP Developer']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreatesSavedVacancyWithoutDates(): void
+    {
+        Livewire::test(ListVacancies::class)
+            ->mountAction(TestAction::make('create'))
+            ->fillForm([...$this->validData(), 'status_id' => $this->starterStatus('Збережена')->id])
+            ->assertFormFieldHidden('event_at', 'mountedActionSchema0')
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $vacancy = Vacancy::query()->where('title', 'Senior PHP Developer')->sole();
+
+        $this->assertNull($vacancy->event_at);
+        $this->assertNull($vacancy->next_action_at);
+    }
+
+    /**
+     * @return void
+     */
+    public function testStatusOptionsAreOrderedBySortThenName(): void
+    {
+        Livewire::test(ListVacancies::class)
+            ->mountAction(TestAction::make('create'))
+            ->assertFormFieldExists('status_id', 'mountedActionSchema0', function (Select $field): bool {
+                $names = array_values($field->getOptions());
+
+                $this->assertSame(['Збережена', 'Відгукнувся', 'HR-скринінг'], array_slice($names, 0, 3));
+
+                return true;
+            });
+    }
+
+    /**
+     * @param string $name
+     *
+     * @return Status
+     */
+    private function starterStatus(string $name): Status
+    {
+        return Status::query()->where('name', $name)->sole();
     }
 
     /**

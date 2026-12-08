@@ -14,11 +14,16 @@ use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\Models\VacancyNote;
 use App\Containers\AppSection\Vacancy\Tests\FunctionalTestCase;
+use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\ChangeStatusAction;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Pages\ManageVacancyResumes;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Pages\ViewVacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Schemas\VacancyInfolist;
+use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Schemas\VacancyStatusDateFields;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
 use App\Containers\AppSection\VacancySource\Models\VacancySource;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Repeater;
 use Livewire\Livewire;
@@ -26,6 +31,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(ViewVacancy::class)]
 #[CoversClass(VacancyInfolist::class)]
+#[CoversClass(ChangeStatusAction::class)]
+#[CoversClass(VacancyStatusDateFields::class)]
 final class ViewVacancyTest extends FunctionalTestCase
 {
     /**
@@ -128,7 +135,10 @@ final class ViewVacancyTest extends FunctionalTestCase
      */
     public function testAppliedDateFollowsMarkingCopySent(): void
     {
-        $vacancy = Vacancy::factory()->createOne(['next_action_at' => '2026-11-25 10:00:00']);
+        $vacancy = Vacancy::factory()->createOne([
+            'status_id' => $this->starterStatus('Відгукнувся')->id,
+            'next_action_at' => '2026-11-25 10:00:00',
+        ]);
         $copy = $this->createCopy($vacancy);
 
         Livewire::test(ManageVacancyResumes::class, ['record' => $vacancy->id])
@@ -136,13 +146,13 @@ final class ViewVacancyTest extends FunctionalTestCase
             ->assertHasNoFormErrors();
 
         Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
-            ->assertSeeInOrder(['Дата відгуку', '20.11.2026', 'Наступна дія', '25.11.2026 10:00']);
+            ->assertSeeInOrder(['Дата відгуку', '20.11.2026', 'Нагадати', '25.11.2026 10:00']);
 
         Livewire::test(ManageVacancyResumes::class, ['record' => $vacancy->id])
             ->callAction(TestAction::make('unmarkSent')->table($copy->resume));
 
         Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
-            ->assertSeeInOrder(['Дата відгуку', '—', 'Наступна дія', '25.11.2026 10:00'])
+            ->assertSeeInOrder(['Дата відгуку', '—', 'Нагадати', '25.11.2026 10:00'])
             ->assertDontSee('20.11.2026');
     }
 
@@ -224,23 +234,217 @@ final class ViewVacancyTest extends FunctionalTestCase
     /**
      * @return void
      */
-    public function testEditChangesStatusAndRefreshesOverview(): void
+    public function testEditChangesLocationAndRefreshesOverview(): void
     {
-        $applied = Status::factory()->createOne(['name' => 'Applied', 'color' => StatusColor::BLUE]);
-        $interview = Status::factory()->createOne(['name' => 'Interview', 'color' => StatusColor::AMBER]);
-        $vacancy = Vacancy::factory()->createOne(['title' => 'PHP Developer', 'status_id' => $applied->id]);
+        $vacancy = Vacancy::factory()->createOne(['title' => 'PHP Developer', 'location' => 'Київ']);
         $this->createCopy($vacancy, '2026-11-20');
 
         Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
-            ->callAction(TestAction::make('edit'), data: ['status_id' => $interview->id])
+            ->callAction(TestAction::make('edit'), data: ['location' => 'Львів'])
             ->assertHasNoFormErrors()
             ->assertActionNotMounted(TestAction::make('edit'))
-            ->assertNoRedirect()
-            ->assertSee('20.11.2026')
-            ->assertSeeHtml(StatusColor::AMBER->renderBadge('Interview')->toHtml())
-            ->assertDontSeeHtml(StatusColor::BLUE->renderBadge('Applied')->toHtml());
+            ->assertSee(['20.11.2026', 'Львів'])
+            ->assertDontSee('Київ')
+            ->assertNoRedirect();
 
-        $this->assertDatabaseHas(Vacancy::class, ['id' => $vacancy->id, 'status_id' => $interview->id]);
+        $this->assertDatabaseHas(Vacancy::class, ['id' => $vacancy->id, 'location' => 'Львів']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testEditFormHasNoStatusField(): void
+    {
+        $vacancy = Vacancy::factory()->createOne();
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('edit'))
+            ->assertFormFieldHidden('status_id', 'mountedActionSchema0');
+    }
+
+    /**
+     * @return void
+     */
+    public function testEditMovingEventDateRecalculatesReminder(): void
+    {
+        $vacancy = Vacancy::factory()->createOne([
+            'status_id' => $this->starterStatus('HR-скринінг')->id,
+            'event_at' => '2026-12-12 14:00:00',
+            'next_action_at' => '2026-12-15 14:00:00',
+        ]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('edit'))
+            ->assertFormFieldVisible('event_at', 'mountedActionSchema0')
+            ->fillForm(['event_at' => '2026-12-13 11:00:00'])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $vacancy->refresh();
+
+        $this->assertSame('2026-12-13 11:00:00', $vacancy->event_at?->toDateTimeString());
+        $this->assertSame('2026-12-16 11:00:00', $vacancy->next_action_at?->toDateTimeString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testEditKeepsManualReminder(): void
+    {
+        $vacancy = Vacancy::factory()->createOne([
+            'status_id' => $this->starterStatus('Відгукнувся')->id,
+            'next_action_at' => '2026-12-17 09:00:00',
+        ]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->callAction(TestAction::make('edit'), data: ['next_action_at' => '2026-12-20 09:00:00'])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('2026-12-20 09:00:00', $vacancy->refresh()->next_action_at?->toDateTimeString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testChangeStatusModalPrefillsCurrentStatus(): void
+    {
+        $applied = $this->starterStatus('Відгукнувся');
+        $vacancy = Vacancy::factory()->createOne(['status_id' => $applied->id]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->assertActionExists(TestAction::make('changeStatus'))
+            ->mountAction(TestAction::make('changeStatus'))
+            ->assertSchemaStateSet(['status_id' => $applied->id], 'mountedActionSchema0');
+    }
+
+    /**
+     * @return void
+     */
+    public function testChangeStatusModalIsBeforeEditInHeader(): void
+    {
+        $vacancy = Vacancy::factory()->createOne();
+
+        /** @var ViewVacancy $page */
+        $page = Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])->instance();
+        $names = array_values(array_map(static fn (Action|ActionGroup $action): string|null => $action instanceof Action ? $action->getName() : null, $page->getCachedHeaderActions()));
+
+        $this->assertSame(['changeStatus', 'edit'], array_values(array_intersect($names, ['changeStatus', 'edit'])));
+    }
+
+    /**
+     * @return void
+     */
+    public function testChangesStatusAndRefreshesOverview(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
+        $offer = $this->starterStatus('Офер');
+        $vacancy = Vacancy::factory()->createOne(['status_id' => $this->starterStatus('Відгукнувся')->id]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('changeStatus'))
+            ->fillForm(['status_id' => $offer->id])
+            ->assertFormFieldHidden('event_at', 'mountedActionSchema0')
+            ->assertSchemaStateSet(['next_action_at' => '2026-12-12 10:00'], 'mountedActionSchema0')
+            ->callMountedAction()
+            ->assertHasNoFormErrors()
+            ->assertSeeHtml($offer->color->renderBadge('Офер')->toHtml());
+
+        $vacancy->refresh();
+
+        $this->assertSame($offer->id, $vacancy->status_id);
+        $this->assertSame('2026-12-12 10:00:00', $vacancy->next_action_at?->toDateTimeString());
+        $this->assertDatabaseHas(VacancyNote::class, ['vacancy_id' => $vacancy->id, 'title' => 'Статус: Офер']);
+    }
+
+    /**
+     * @return void
+     */
+    public function testChangeStatusRequiresEventDate(): void
+    {
+        $applied = $this->starterStatus('Відгукнувся');
+        $vacancy = Vacancy::factory()->createOne(['status_id' => $applied->id]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->callAction(TestAction::make('changeStatus'), data: ['status_id' => $this->starterStatus('HR-скринінг')->id])
+            ->assertHasFormErrors(['event_at' => 'required']);
+
+        $this->assertSame($applied->id, $vacancy->refresh()->status_id);
+        $this->assertDatabaseMissing(VacancyNote::class, ['vacancy_id' => $vacancy->id]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testChangeStatusSuggestsReminderAndKeepsCustomOneWithNote(): void
+    {
+        $vacancy = Vacancy::factory()->createOne(['status_id' => $this->starterStatus('Відгукнувся')->id]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('changeStatus'))
+            ->fillForm(['status_id' => $this->starterStatus('HR-скринінг')->id, 'event_at' => '2026-12-12 14:00:00'])
+            ->assertSchemaStateSet(['next_action_at' => '2026-12-15 14:00'], 'mountedActionSchema0')
+            ->fillForm(['next_action_at' => '2026-12-19 10:00:00', 'comment' => 'Zoom з Ольгою'])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $vacancy->refresh();
+        $note = VacancyNote::query()->where('vacancy_id', $vacancy->id)->sole();
+
+        $this->assertSame('2026-12-12 14:00:00', $vacancy->event_at?->toDateTimeString());
+        $this->assertSame('2026-12-19 10:00:00', $vacancy->next_action_at?->toDateTimeString());
+        $this->assertSame('Статус: HR-скринінг', $note->title);
+        $this->assertSame('<p>Подія: 12.12.2026 14:00</p><p>Zoom з Ольгою</p>', $note->body);
+    }
+
+    /**
+     * @return void
+     */
+    public function testFinalStatusHidesAndClearsDates(): void
+    {
+        $vacancy = Vacancy::factory()->createOne([
+            'status_id' => $this->starterStatus('Технічна співбесіда')->id,
+            'event_at' => '2026-12-12 14:00:00',
+            'next_action_at' => '2026-12-15 14:00:00',
+        ]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('changeStatus'))
+            ->fillForm(['status_id' => $this->starterStatus('Відмова')->id])
+            ->assertFormFieldHidden('event_at', 'mountedActionSchema0')
+            ->assertFormFieldHidden('next_action_at', 'mountedActionSchema0')
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $vacancy->refresh();
+
+        $this->assertNull($vacancy->event_at);
+        $this->assertNull($vacancy->next_action_at);
+    }
+
+    /**
+     * @return void
+     */
+    public function testOverviewShowsStatusDates(): void
+    {
+        $vacancy = Vacancy::factory()->createOne([
+            'status_id' => $this->starterStatus('HR-скринінг')->id,
+            'status_changed_at' => '2026-12-10 10:00:00',
+            'event_at' => '2026-12-12 14:00:00',
+            'next_action_at' => '2026-12-15 14:00:00',
+        ]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->assertSeeInOrder(['Статус змінено', '10.12.2026 10:00', 'Подія', '12.12.2026 14:00', 'Нагадати', '15.12.2026 14:00']);
+    }
+
+    /**
+     * @param string $name
+     *
+     * @return Status
+     */
+    private function starterStatus(string $name): Status
+    {
+        return Status::query()->where('name', $name)->sole();
     }
 
     /**

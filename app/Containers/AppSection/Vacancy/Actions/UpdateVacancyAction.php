@@ -40,6 +40,8 @@ final class UpdateVacancyAction extends ParentAction
         /** @var list<array<string, mixed>> $sources */
         $sources = Arr::pull($data, 'sources') ?? [];
         $contactIds = $this->contactIds(Arr::pull($data, 'contacts'));
+        /** @var array<string, mixed> $data */
+        $data = Arr::except($data, ['status_id', 'status_changed_at']);
 
         return DB::transaction(function () use ($id, $data, $hasSources, $sources, $hasContacts, $contactIds): Vacancy {
             $vacancy = $this->updateVacancyTask->run($id, $data);

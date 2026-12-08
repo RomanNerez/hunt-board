@@ -5,6 +5,7 @@ namespace App\Containers\AppSection\Resume\Tests\Unit\Actions;
 use Apiato\Core\Repositories\Exceptions\ResourceNotFound;
 use App\Containers\AppSection\Resume\Actions\MarkVacancyResumeSentAction;
 use App\Containers\AppSection\Resume\Actions\UnmarkVacancyResumeSentAction;
+use App\Containers\AppSection\Resume\Events\VacancyResumeMarkedSent;
 use App\Containers\AppSection\Resume\Exceptions\ResumeLocked;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
@@ -12,6 +13,7 @@ use App\Containers\AppSection\Resume\Tasks\EnsureResumeIsNotLockedTask;
 use App\Containers\AppSection\Resume\Tasks\UpdateVacancyResumeTask;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(MarkVacancyResumeSentAction::class)]
@@ -33,6 +35,42 @@ final class VacancyResumeSentActionsTest extends UnitTestCase
         $this->assertSame('2026-11-25 14:30:00', $link->refresh()->sent_at?->toDateTimeString());
         $this->assertTrue($link->resume->refresh()->isSent());
         $this->assertNull($other->refresh()->sent_at);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMarkDispatchesVacancyResumeMarkedSent(): void
+    {
+        Event::fake([VacancyResumeMarkedSent::class]);
+        $link = VacancyResume::factory()->createOne();
+
+        app(MarkVacancyResumeSentAction::class)->run($link->resume_id, CarbonImmutable::parse('2026-12-10 09:00'));
+
+        Event::assertDispatched(
+            VacancyResumeMarkedSent::class,
+            static fn (VacancyResumeMarkedSent $event): bool => $event->vacancyId === $link->vacancy_id
+                && '2026-12-10 09:00:00' === $event->sentAt->toDateTimeString(),
+        );
+    }
+
+    /**
+     * @return void
+     */
+    public function testLockedCopyDispatchesNothing(): void
+    {
+        Event::fake([VacancyResumeMarkedSent::class]);
+        $sent = VacancyResume::factory()->sent('2026-11-20')->createOne();
+        $sibling = $this->createSibling($sent);
+
+        try {
+            app(MarkVacancyResumeSentAction::class)->run($sibling->resume_id, CarbonImmutable::parse('2026-11-25'));
+            $this->fail('Sibling of a sent copy was marked as sent.');
+        } catch (ResumeLocked $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        Event::assertNotDispatched(VacancyResumeMarkedSent::class);
     }
 
     /**

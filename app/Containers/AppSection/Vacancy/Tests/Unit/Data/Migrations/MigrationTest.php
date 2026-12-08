@@ -5,6 +5,7 @@ namespace App\Containers\AppSection\Vacancy\Tests\Unit\Data\Migrations;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\Tests\UnitTestCase;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
@@ -30,7 +31,35 @@ final class MigrationTest extends UnitTestCase
             'next_action_at' => 'timestamp',
             'created_at' => 'timestamp',
             'updated_at' => 'timestamp',
+            'event_at' => 'timestamp',
+            'status_changed_at' => 'timestamp',
         ]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testStatusDatesMigrationBackfillsStatusChangedAtFromCreatedAt(): void
+    {
+        $vacancy = Vacancy::factory()->createOne(['created_at' => '2026-11-20 09:15:00']);
+        $this->rerunMigration('app/Containers/AppSection/Vacancy/Data/Migrations/2026_12_08_200100_add_status_dates_to_vacancies_table.php');
+
+        $row = DB::table('vacancies')->where('id', $vacancy->id)->first(['event_at', 'status_changed_at']);
+
+        $this->assertNotNull($row);
+        $this->assertNull($row->event_at);
+        $this->assertSame('2026-11-20 09:15:00', $row->status_changed_at);
+    }
+
+    /**
+     * @param string $path
+     *
+     * @return void
+     */
+    private function rerunMigration(string $path): void
+    {
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => $path]));
+        $this->assertSame(0, Artisan::call('migrate', ['--path' => $path]));
     }
 
     /**
