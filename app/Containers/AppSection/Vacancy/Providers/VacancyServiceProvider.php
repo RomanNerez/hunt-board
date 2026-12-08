@@ -15,6 +15,7 @@ final class VacancyServiceProvider extends ParentServiceProvider
     {
         FilamentAsset::register([
             Css::make('vacancy-notes', __DIR__ . '/../UI/WEB/Assets/css/vacancy-notes.css'),
+            Css::make('application-activity', __DIR__ . '/../UI/WEB/Assets/css/application-activity.css'),
         ]);
     }
 }

@@ -1,0 +1,86 @@
+.hb-activity-scroll {
+    overflow-x: auto;
+    direction: rtl;
+}
+
+.hb-activity-grid {
+    display: grid;
+    grid-template-columns: auto repeat(53, 12px);
+    grid-template-rows: auto repeat(7, 12px);
+    gap: 3px;
+    width: max-content;
+    margin-right: auto;
+    direction: ltr;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--gray-500);
+}
+
+.hb-activity-month {
+    grid-row: 1;
+    white-space: nowrap;
+}
+
+.hb-activity-weekday {
+    grid-column: 1;
+    padding-right: 0.25rem;
+    font-size: 0.625rem;
+    line-height: 12px;
+}
+
+.hb-activity-cell {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background-color: var(--gray-100);
+}
+
+.hb-activity-cell[data-level="1"] {
+    background-color: var(--primary-200);
+}
+
+.hb-activity-cell[data-level="2"] {
+    background-color: var(--primary-400);
+}
+
+.hb-activity-cell[data-level="3"] {
+    background-color: var(--primary-600);
+}
+
+.hb-activity-cell[data-level="4"] {
+    background-color: var(--primary-800);
+}
+
+.dark .hb-activity-cell {
+    background-color: var(--gray-800);
+}
+
+.dark .hb-activity-cell[data-level="1"] {
+    background-color: var(--primary-900);
+}
+
+.dark .hb-activity-cell[data-level="2"] {
+    background-color: var(--primary-700);
+}
+
+.dark .hb-activity-cell[data-level="3"] {
+    background-color: var(--primary-500);
+}
+
+.dark .hb-activity-cell[data-level="4"] {
+    background-color: var(--primary-300);
+}
+
+.hb-activity-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.75rem;
+    color: var(--gray-500);
+}
+
+.dark .hb-activity-grid,
+.dark .hb-activity-legend {
+    color: var(--gray-400);
+}
