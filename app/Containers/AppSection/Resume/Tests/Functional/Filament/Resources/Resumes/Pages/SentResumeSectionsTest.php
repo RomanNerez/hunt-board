@@ -2,6 +2,7 @@
 
 namespace App\Containers\AppSection\Resume\Tests\Functional\Filament\Resources\Resumes\Pages;
 
+use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tests\FunctionalTestCase;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\Concerns\EditsResumeSection;
@@ -90,6 +91,39 @@ final class SentResumeSectionsTest extends FunctionalTestCase
     }
 
     /**
+     * @param class-string<EditRecord> $page
+     * @param string $route
+     * @param string $field
+     *
+     * @return void
+     */
+    #[DataProvider('sectionProvider')]
+    public function testSiblingOfSentCopySectionOpensReadOnly(string $page, string $route, string $field): void
+    {
+        $sibling = $this->createSiblingOfSentCopy();
+        $this->actingAs($sibling->user);
+
+        $this->get(ResumeResource::getUrl($route, ['record' => $sibling]))->assertOk();
+
+        Livewire::test($page, ['record' => $sibling->id])
+            ->assertFormFieldDisabled($field)
+            ->assertDontSeeHtml('type="submit"')
+            ->assertDontSee($this->saveLabel());
+    }
+
+    /**
+     * @return void
+     */
+    public function testSiblingOfSentCopyHasNoDeleteAction(): void
+    {
+        $sibling = $this->createSiblingOfSentCopy();
+        $this->actingAs($sibling->user);
+
+        Livewire::test(EditResume::class, ['record' => $sibling->id])
+            ->assertActionHidden('delete');
+    }
+
+    /**
      * @return void
      */
     public function testUnsentCopyIsSaved(): void
@@ -115,6 +149,18 @@ final class SentResumeSectionsTest extends FunctionalTestCase
         $this->actingAs(User::factory()->createOne());
 
         $this->get(ResumeResource::getUrl('edit', ['record' => $link->resume]))->assertNotFound();
+    }
+
+    /**
+     * @return Resume
+     */
+    private function createSiblingOfSentCopy(): Resume
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $sibling = Resume::factory()->application()->createOne(['user_id' => $sent->resume->user_id]);
+        VacancyResume::factory()->createOne(['vacancy_id' => $sent->vacancy_id, 'resume_id' => $sibling->id]);
+
+        return $sibling;
     }
 
     /**

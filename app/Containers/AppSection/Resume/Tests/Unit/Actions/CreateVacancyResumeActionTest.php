@@ -5,10 +5,12 @@ namespace App\Containers\AppSection\Resume\Tests\Unit\Actions;
 use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Exceptions\ResumeCopyUnavailable;
+use App\Containers\AppSection\Resume\Exceptions\ResumeLocked;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\ResumeLink;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Resume\Tasks\CreateVacancyResumeTask;
+use App\Containers\AppSection\Resume\Tasks\EnsureVacancyHasNoSentResumeTask;
 use App\Containers\AppSection\Resume\Tasks\FindUserMasterResumeTask;
 use App\Containers\AppSection\Resume\Tests\UnitTestCase;
 use App\Containers\AppSection\User\Models\User;
@@ -18,6 +20,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(CreateVacancyResumeAction::class)]
 #[CoversClass(CreateVacancyResumeTask::class)]
 #[CoversClass(FindUserMasterResumeTask::class)]
+#[CoversClass(EnsureVacancyHasNoSentResumeTask::class)]
 final class CreateVacancyResumeActionTest extends UnitTestCase
 {
     /**
@@ -99,5 +102,44 @@ final class CreateVacancyResumeActionTest extends UnitTestCase
 
         $this->assertSame($resumes, Resume::query()->count());
         $this->assertDatabaseCount('vacancy_resume', 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testVacancyWithSentCopyRejectsNewCopy(): void
+    {
+        $user = User::factory()->createOne();
+        $vacancy = Vacancy::factory()->createOne();
+        $master = Resume::factory()->master()->createOne(['user_id' => $user->id]);
+        VacancyResume::factory()->sent()->createOne([
+            'vacancy_id' => $vacancy->id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $user->id])->id,
+        ]);
+
+        try {
+            app(CreateVacancyResumeAction::class)->run($user->id, $vacancy->id, $master->id);
+            $this->fail('Copy was created for a vacancy with a sent copy.');
+        } catch (ResumeLocked $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseCount(Resume::class, 2);
+        $this->assertDatabaseCount(VacancyResume::class, 1);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCopySentByOtherUserDoesNotBlockNewCopy(): void
+    {
+        $user = User::factory()->createOne();
+        $vacancy = Vacancy::factory()->createOne();
+        $master = Resume::factory()->master()->createOne(['user_id' => $user->id]);
+        VacancyResume::factory()->sent()->createOne(['vacancy_id' => $vacancy->id]);
+
+        app(CreateVacancyResumeAction::class)->run($user->id, $vacancy->id, $master->id);
+
+        $this->assertDatabaseCount(VacancyResume::class, 2);
     }
 }

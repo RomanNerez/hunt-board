@@ -41,7 +41,6 @@ final class CreateVacancyActionTest extends UnitTestCase
             'work_format' => null,
             'salary_min' => null,
             'currency' => null,
-            'applied_at' => null,
         ]);
     }
 
@@ -65,7 +64,6 @@ final class CreateVacancyActionTest extends UnitTestCase
             'salary_min' => 4000,
             'salary_max' => 5500,
             'currency' => Currency::USD,
-            'applied_at' => '2026-11-20',
             'next_action_at' => '2026-11-25 10:00:00',
         ]);
 
@@ -79,7 +77,6 @@ final class CreateVacancyActionTest extends UnitTestCase
         $this->assertSame(4000, $vacancy->salary_min);
         $this->assertSame(5500, $vacancy->salary_max);
         $this->assertSame(Currency::USD, $vacancy->currency);
-        $this->assertSame('2026-11-20', $vacancy->applied_at?->toDateString());
         $this->assertSame('2026-11-25 10:00:00', $vacancy->next_action_at?->toDateTimeString());
     }
 }

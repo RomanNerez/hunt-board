@@ -2,8 +2,12 @@
 
 namespace App\Containers\AppSection\Vacancy\Tests\Unit\Models;
 
+use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\User\Models\User;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\Tests\UnitTestCase;
+use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -66,5 +70,74 @@ final class VacancyTest extends UnitTestCase
         $vacancy = Vacancy::factory()->createOne(['description' => $input]);
 
         $this->assertNull($vacancy->refresh()->description);
+    }
+
+    /**
+     * @return void
+     */
+    public function testAppliedAtIsNullWithoutSentCopies(): void
+    {
+        $user = User::factory()->createOne();
+        $vacancy = Vacancy::factory()->createOne();
+        $this->createCopy($vacancy, $user);
+
+        $this->assertNull($vacancy->appliedAtFor($user->id));
+        $this->assertNull($this->appliedAtFromScope($vacancy, $user));
+    }
+
+    /**
+     * @return void
+     */
+    public function testAppliedAtIsEarliestSentDateOfUserCopies(): void
+    {
+        $user = User::factory()->createOne();
+        $vacancy = Vacancy::factory()->createOne();
+        $this->createCopy($vacancy, $user, '2026-11-22');
+        $this->createCopy($vacancy, $user, '2026-11-20');
+        $this->createCopy($vacancy, $user);
+
+        $this->assertSame('2026-11-20', $vacancy->appliedAtFor($user->id)?->toDateString());
+        $this->assertSame('2026-11-20', $this->appliedAtFromScope($vacancy, $user)?->toDateString());
+    }
+
+    /**
+     * @return void
+     */
+    public function testAppliedAtIgnoresCopiesOfOtherUsers(): void
+    {
+        $user = User::factory()->createOne();
+        $vacancy = Vacancy::factory()->createOne();
+        $this->createCopy($vacancy, User::factory()->createOne(), '2026-11-18');
+        $this->createCopy(Vacancy::factory()->createOne(), $user, '2026-11-19');
+
+        $this->assertNull($vacancy->appliedAtFor($user->id));
+        $this->assertNull($this->appliedAtFromScope($vacancy, $user));
+    }
+
+    /**
+     * @param Vacancy $vacancy
+     * @param User $user
+     * @param string|null $sentAt
+     *
+     * @return VacancyResume
+     */
+    private function createCopy(Vacancy $vacancy, User $user, string|null $sentAt = null): VacancyResume
+    {
+        return VacancyResume::factory()->createOne([
+            'vacancy_id' => $vacancy->id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $user->id])->id,
+            'sent_at' => $sentAt,
+        ]);
+    }
+
+    /**
+     * @param Vacancy $vacancy
+     * @param User $user
+     *
+     * @return CarbonImmutable|null
+     */
+    private function appliedAtFromScope(Vacancy $vacancy, User $user): CarbonImmutable|null
+    {
+        return Vacancy::query()->withAppliedAt($user->id)->findOrFail($vacancy->id)->applied_at;
     }
 }

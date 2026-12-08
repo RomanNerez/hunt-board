@@ -9,6 +9,8 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
 final class VacanciesTable
@@ -21,6 +23,11 @@ final class VacanciesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(static function (Builder $query): Builder {
+                $query->scopes(['withAppliedAt' => [(int) Auth::id()]]);
+
+                return $query;
+            })
             ->columns([
                 TextColumn::make('title')
                     ->label('Назва')

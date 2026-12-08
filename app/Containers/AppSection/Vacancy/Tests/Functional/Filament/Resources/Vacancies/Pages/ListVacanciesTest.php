@@ -4,6 +4,8 @@ namespace App\Containers\AppSection\Vacancy\Tests\Functional\Filament\Resources\
 
 use App\Containers\AppSection\Company\Models\Company;
 use App\Containers\AppSection\Contact\Models\Contact;
+use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Status\Enums\StatusColor;
 use App\Containers\AppSection\Status\Models\Status;
 use App\Containers\AppSection\User\Models\User;
@@ -114,6 +116,37 @@ final class ListVacanciesTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testTableShowsAppliedDateFromSentCopy(): void
+    {
+        $php = Vacancy::factory()->createOne(['title' => 'PHP Developer']);
+        $qa = Vacancy::factory()->createOne(['title' => 'QA Engineer']);
+        $this->createCopy($php, '2026-11-20');
+        $this->createCopy($qa);
+
+        Livewire::test(ListVacancies::class)
+            ->assertTableColumnFormattedStateSet('applied_at', '20.11.2026', $php)
+            ->assertTableColumnStateSet('applied_at', null, $qa)
+            ->assertSee('20.11.2026');
+    }
+
+    /**
+     * @return void
+     */
+    public function testTableSortsByAppliedDateAscending(): void
+    {
+        $php = Vacancy::factory()->createOne(['title' => 'PHP Developer']);
+        $qa = Vacancy::factory()->createOne(['title' => 'QA Engineer']);
+        $this->createCopy($php, '2026-11-20');
+        $this->createCopy($qa, '2026-11-18');
+
+        Livewire::test(ListVacancies::class)
+            ->sortTable('applied_at')
+            ->assertCanSeeTableRecords([$qa, $php], inOrder: true);
+    }
+
+    /**
+     * @return void
+     */
     public function testTableIsSortedFromNewest(): void
     {
         $oldest = Vacancy::factory()->createOne(['created_at' => now()->subDays(2)]);
@@ -214,6 +247,17 @@ final class ListVacanciesTest extends FunctionalTestCase
             ->assertActionDoesNotExist(TestAction::make('delete')->table($vacancy))
             ->assertActionDoesNotExist(TestAction::make('delete')->table()->bulk())
             ->assertTableActionHasUrl('view', VacancyResource::getUrl('view', ['record' => $vacancy]), $vacancy);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateFormHasNoAppliedAtField(): void
+    {
+        Livewire::test(ListVacancies::class)
+            ->mountAction(TestAction::make('create'))
+            ->assertFormFieldExists('next_action_at', 'mountedActionSchema0')
+            ->assertFormFieldDoesNotExist('applied_at', 'mountedActionSchema0');
     }
 
     /**
@@ -500,5 +544,23 @@ final class ListVacanciesTest extends FunctionalTestCase
             'company_id' => Company::factory()->createOne()->id,
             'status_id' => Status::factory()->createOne()->id,
         ];
+    }
+
+    /**
+     * @param Vacancy $vacancy
+     * @param string|null $sentAt
+     *
+     * @return VacancyResume
+     */
+    private function createCopy(Vacancy $vacancy, string|null $sentAt = null): VacancyResume
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return VacancyResume::factory()->createOne([
+            'vacancy_id' => $vacancy->id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $user->id])->id,
+            'sent_at' => $sentAt,
+        ]);
     }
 }

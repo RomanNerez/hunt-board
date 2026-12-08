@@ -75,4 +75,57 @@ final class VacancyResumeTest extends UnitTestCase
         $this->assertTrue($sent->resume->isSent());
         $this->assertFalse($master->isSent());
     }
+
+    /**
+     * @return void
+     */
+    public function testSentCopyAndItsSiblingsAreLocked(): void
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $sibling = $this->createSibling($sent);
+
+        $this->assertTrue($sent->resume->isLocked());
+        $this->assertTrue($sibling->resume->isLocked());
+    }
+
+    /**
+     * @return void
+     */
+    public function testCopiesOfOtherVacanciesAndCopiesWithForeignSendingAreNotLocked(): void
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $otherVacancyCopy = VacancyResume::factory()->createOne([
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $sent->resume->user_id])->id,
+        ]);
+        $foreignUserCopy = VacancyResume::factory()->createOne(['vacancy_id' => $sent->vacancy_id]);
+        $master = Resume::factory()->master()->createOne(['user_id' => $sent->resume->user_id]);
+
+        $this->assertFalse($otherVacancyCopy->resume->isLocked());
+        $this->assertFalse($foreignUserCopy->resume->isLocked());
+        $this->assertFalse($master->isLocked());
+    }
+
+    /**
+     * @return void
+     */
+    public function testUnsentCopyWithoutSentSiblingsIsNotLocked(): void
+    {
+        $draft = VacancyResume::factory()->createOne();
+        $this->createSibling($draft);
+
+        $this->assertFalse($draft->resume->isLocked());
+    }
+
+    /**
+     * @param VacancyResume $link
+     *
+     * @return VacancyResume
+     */
+    private function createSibling(VacancyResume $link): VacancyResume
+    {
+        return VacancyResume::factory()->createOne([
+            'vacancy_id' => $link->vacancy_id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $link->resume->user_id])->id,
+        ]);
+    }
 }

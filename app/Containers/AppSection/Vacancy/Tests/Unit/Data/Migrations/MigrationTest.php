@@ -27,7 +27,6 @@ final class MigrationTest extends UnitTestCase
             'salary_min' => 'int4',
             'salary_max' => 'int4',
             'currency' => 'varchar',
-            'applied_at' => 'date',
             'next_action_at' => 'timestamp',
             'created_at' => 'timestamp',
             'updated_at' => 'timestamp',

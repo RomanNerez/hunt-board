@@ -40,7 +40,7 @@ final class EditResume extends EditRecord
             $this->backToVacancyAction(),
             DeleteAction::make()
                 ->modalHeading('Видалити резюме')
-                ->hidden(static fn (Resume $record): bool => $record->isSent())
+                ->hidden(static fn (Resume $record): bool => $record->isLocked())
                 ->using(static fn (Resume $record): bool => app(DeleteResumeAction::class)->run($record->id)),
         ];
     }

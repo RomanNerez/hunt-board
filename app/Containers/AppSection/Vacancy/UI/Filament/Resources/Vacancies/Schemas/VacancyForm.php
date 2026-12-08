@@ -11,7 +11,6 @@ use App\Containers\AppSection\Vacancy\Enums\Currency;
 use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\VacancySource\UI\Filament\Resources\VacancySources\Schemas\VacancySourcesRepeater;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -86,8 +85,6 @@ final class VacancyForm
                     ->columnSpanFull(),
                 Section::make('Дати')
                     ->schema([
-                        DatePicker::make('applied_at')
-                            ->label('Дата відгуку'),
                         DateTimePicker::make('next_action_at')
                             ->label('Наступна дія')
                             ->seconds(false),

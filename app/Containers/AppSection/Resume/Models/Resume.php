@@ -8,6 +8,7 @@ use App\Containers\AppSection\Resume\Enums\ResumeLocale;
 use App\Containers\AppSection\User\Models\User;
 use App\Ship\Parents\Models\Model as ParentModel;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -119,5 +120,24 @@ final class Resume extends ParentModel
     public function isSent(): bool
     {
         return null !== $this->loadMissing('vacancyResume')->vacancyResume?->sent_at;
+    }
+
+    /**
+     * @return bool
+     */
+    public function isLocked(): bool
+    {
+        $link = $this->loadMissing('vacancyResume')->vacancyResume;
+
+        if (!$link instanceof VacancyResume) {
+            return false;
+        }
+
+        return null !== $link->sent_at || VacancyResume::query()
+            ->where('vacancy_id', $link->vacancy_id)
+            ->where('sent_at', '!=', null)
+            ->whereHas('resume', fn (Builder $query): Builder => $query->where('user_id', $this->user_id))
+            ->toBase()
+            ->exists();
     }
 }

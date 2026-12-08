@@ -13,6 +13,7 @@ use App\Containers\AppSection\Vacancy\Models\Concerns\SanitizesRichText;
 use App\Containers\AppSection\VacancySource\Models\VacancySource;
 use App\Ship\Parents\Models\Model as ParentModel;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,7 +66,6 @@ final class Vacancy extends ParentModel
         'salary_min',
         'salary_max',
         'currency',
-        'applied_at',
         'next_action_at',
     ];
 
@@ -135,6 +135,42 @@ final class Vacancy extends ParentModel
         return $this->belongsToMany(Resume::class, 'vacancy_resume')
             ->withPivot('sent_at')
             ->withTimestamps();
+    }
+
+    /**
+     * @param int $userId
+     *
+     * @return CarbonImmutable|null
+     */
+    public function appliedAtFor(int $userId): CarbonImmutable|null
+    {
+        $sentAt = $this->resumes()->getQuery()->where('resumes.user_id', $userId)->toBase()->min('vacancy_resume.sent_at');
+
+        return is_string($sentAt) ? CarbonImmutable::parse($sentAt)->startOfDay() : null;
+    }
+
+    /**
+     * @param int $userId
+     *
+     * @return bool
+     */
+    public function hasSentResumeOf(int $userId): bool
+    {
+        return $this->resumes()->wherePivotNotNull('sent_at')->getQuery()->where('resumes.user_id', $userId)->toBase()->exists();
+    }
+
+    /**
+     * @param Builder<self> $query
+     * @param int $userId
+     *
+     * @return void
+     */
+    public function scopeWithAppliedAt(Builder $query, int $userId): void
+    {
+        $query->withMin(
+            ['resumes as applied_at' => static fn (Builder $resumes): Builder => $resumes->where('resumes.user_id', $userId)],
+            'vacancy_resume.sent_at',
+        );
     }
 
     /**

@@ -91,4 +91,20 @@ final class ResumePolicyTest extends UnitTestCase
 
         $this->assertTrue(Gate::forUser($link->resume->user)->allows($ability, $link->resume));
     }
+
+    /**
+     * @param string $ability
+     *
+     * @return void
+     */
+    #[DataProvider('changeAbilityProvider')]
+    public function testSiblingOfSentCopyCannotBeChangedButCanBeViewed(string $ability): void
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $sibling = Resume::factory()->application()->createOne(['user_id' => $sent->resume->user_id]);
+        VacancyResume::factory()->createOne(['vacancy_id' => $sent->vacancy_id, 'resume_id' => $sibling->id]);
+
+        $this->assertFalse(Gate::forUser($sent->resume->user)->allows($ability, $sibling));
+        $this->assertTrue(Gate::forUser($sent->resume->user)->allows('view', $sibling));
+    }
 }

@@ -6,10 +6,12 @@ use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Support\SalaryRangeFormatter;
 use App\Containers\AppSection\VacancySource\Models\VacancySource;
 use App\Containers\AppSection\VacancySource\UI\Filament\Support\VacancySourceLink;
+use Carbon\CarbonImmutable;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 
 final class VacancyInfolist
@@ -63,6 +65,7 @@ final class VacancyInfolist
                     ->schema([
                         TextEntry::make('applied_at')
                             ->label('Дата відгуку')
+                            ->state(static fn (Vacancy $record): CarbonImmutable|null => $record->appliedAtFor((int) Auth::id()))
                             ->date('d.m.Y')
                             ->placeholder('—'),
                         TextEntry::make('next_action_at')

@@ -16,6 +16,7 @@ use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\Co
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Actions\CopyResumePromptAction;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
@@ -53,28 +54,34 @@ final class VacancyResumesTable
             ->columns(ResumesTable::cardColumns([self::sentBadgeColumn()]))
             ->contentGrid(['default' => 1])
             ->extraAttributes(['class' => 'hb-resume-cards'])
-            ->recordUrl(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
+            ->recordUrl(null)
             ->recordActions([
-                PreviewResumeAction::make(),
-                CopyResumeTextAction::make(),
-                CopyResumeJsonAction::make(),
-                CopyResumePromptAction::make($vacancy),
-                CopyResumeJsonPromptAction::make($vacancy),
-                self::markSentAction(),
-                self::unmarkSentAction(),
-                Action::make('edit')
-                    ->label('Редагувати')
-                    ->tooltip('Редагувати')
-                    ->icon(Heroicon::OutlinedPencilSquare)
-                    ->iconButton()
-                    ->url(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
-                    ->hidden(static fn (Resume $record): bool => $record->isSent()),
-                DeleteAction::make()
-                    ->iconButton()
-                    ->tooltip('Видалити')
-                    ->modalHeading('Видалити резюме')
-                    ->hidden(static fn (Resume $record): bool => $record->isSent())
-                    ->using(static fn (Resume $record): bool => app(DeleteResumeAction::class)->run($record->id)),
+                ActionGroup::make([
+                    self::inMenu(PreviewResumeAction::make()),
+                    self::inMenu(CopyResumeTextAction::make()),
+                    self::inMenu(CopyResumeJsonAction::make()),
+                    self::inMenu(CopyResumePromptAction::make($vacancy)),
+                    self::inMenu(CopyResumeJsonPromptAction::make($vacancy)),
+                    self::markSentAction(),
+                    self::unmarkSentAction(),
+                    Action::make('open')
+                        ->label('Відкрити')
+                        ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                        ->url(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
+                        ->visible(static fn (Resume $record): bool => $record->isLocked()),
+                    Action::make('edit')
+                        ->label('Редагувати')
+                        ->icon(Heroicon::OutlinedPencilSquare)
+                        ->url(static fn (Resume $record): string => ResumeResource::getUrl('edit', ['record' => $record]))
+                        ->hidden(static fn (Resume $record): bool => $record->isLocked()),
+                    DeleteAction::make()
+                        ->modalHeading('Видалити резюме')
+                        ->hidden(static fn (Resume $record): bool => $record->isLocked())
+                        ->using(static fn (Resume $record): bool => app(DeleteResumeAction::class)->run($record->id)),
+                ])
+                    ->icon(Heroicon::OutlinedEllipsisVertical)
+                    ->label('Дії')
+                    ->tooltip('Дії'),
             ])
             ->emptyStateHeading('Резюме під цю вакансію ще немає')
             ->emptyStateDescription('Створіть копію основного резюме й адаптуйте її під вимоги вакансії.')
@@ -102,12 +109,10 @@ final class VacancyResumesTable
     {
         return Action::make('markSent')
             ->label('Позначити надісланим')
-            ->tooltip('Позначити надісланим')
             ->icon(Heroicon::OutlinedPaperAirplane)
-            ->iconButton()
             ->color('success')
             ->modalHeading('Позначити резюме надісланим')
-            ->modalDescription('Надіслане резюме не можна змінити чи видалити, доки ви не скасуєте надсилання.')
+            ->modalDescription('Доки ви не скасуєте надсилання, це резюме та інші копії під цю вакансію не можна буде змінити чи видалити, а нові копії — створити.')
             ->modalSubmitActionLabel('Позначити')
             ->schema([
                 DatePicker::make('sent_at')
@@ -123,7 +128,7 @@ final class VacancyResumesTable
 
                 Notification::make()->title('Резюме позначено надісланим')->success()->send();
             })
-            ->hidden(static fn (Resume $record): bool => $record->isSent());
+            ->hidden(static fn (Resume $record): bool => $record->isLocked());
     }
 
     /**
@@ -133,19 +138,27 @@ final class VacancyResumesTable
     {
         return Action::make('unmarkSent')
             ->label('Скасувати надсилання')
-            ->tooltip('Скасувати надсилання')
             ->icon(Heroicon::OutlinedArrowUturnLeft)
-            ->iconButton()
             ->color('warning')
             ->requiresConfirmation()
             ->modalHeading('Скасувати надсилання')
-            ->modalDescription('Резюме знову можна буде змінювати й видаляти.')
+            ->modalDescription('Усі копії резюме під цю вакансію знову можна буде змінювати й видаляти, а також створювати нові.')
             ->action(static function (Resume $record): void {
                 app(UnmarkVacancyResumeSentAction::class)->run($record->id);
 
                 Notification::make()->title('Надсилання скасовано')->success()->send();
             })
             ->visible(static fn (Resume $record): bool => $record->isSent());
+    }
+
+    /**
+     * @param Action $action
+     *
+     * @return Action
+     */
+    private static function inMenu(Action $action): Action
+    {
+        return $action->grouped()->tooltip(null);
     }
 
     /**

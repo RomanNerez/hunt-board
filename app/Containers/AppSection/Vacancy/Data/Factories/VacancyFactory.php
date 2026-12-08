@@ -49,7 +49,6 @@ final class VacancyFactory extends ParentFactory
                 'salary_min' => $salaryMin,
                 'salary_max' => $salaryMin + 1500,
                 'currency' => fake()->randomElement(Currency::cases()),
-                'applied_at' => fake()->date(),
                 'next_action_at' => fake()->dateTimeBetween('now', '+1 month'),
             ];
         })->hasAttached(VacancySource::factory()->count(2), static fn (): array => ['url' => fake()->url()]);

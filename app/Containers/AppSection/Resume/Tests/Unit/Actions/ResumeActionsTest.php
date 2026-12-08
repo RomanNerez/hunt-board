@@ -580,4 +580,54 @@ final class ResumeActionsTest extends UnitTestCase
 
         $this->assertSame('Senior PHP Developer', $link->resume->refresh()->headline);
     }
+
+    /**
+     * @return void
+     */
+    public function testUpdateRejectsSiblingOfSentCopyAndKeepsIt(): void
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $sibling = $this->createSibling($sent);
+        $sibling->resume->update(['headline' => 'PHP Developer']);
+
+        try {
+            app(UpdateResumeAction::class)->run($sibling->resume_id, ['headline' => 'Senior PHP Developer']);
+            $this->fail('Sibling of a sent copy was updated.');
+        } catch (ResumeLocked $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $this->assertSame('PHP Developer', $sibling->resume->refresh()->headline);
+    }
+
+    /**
+     * @return void
+     */
+    public function testDeleteRejectsSiblingOfSentCopyAndKeepsIt(): void
+    {
+        $sent = VacancyResume::factory()->sent()->createOne();
+        $sibling = $this->createSibling($sent);
+
+        try {
+            app(DeleteResumeAction::class)->run($sibling->resume_id);
+            $this->fail('Sibling of a sent copy was deleted.');
+        } catch (ResumeLocked) {
+        }
+
+        $this->assertModelExists($sibling->resume);
+        $this->assertModelExists($sibling);
+    }
+
+    /**
+     * @param VacancyResume $link
+     *
+     * @return VacancyResume
+     */
+    private function createSibling(VacancyResume $link): VacancyResume
+    {
+        return VacancyResume::factory()->createOne([
+            'vacancy_id' => $link->vacancy_id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $link->resume->user_id])->id,
+        ]);
+    }
 }

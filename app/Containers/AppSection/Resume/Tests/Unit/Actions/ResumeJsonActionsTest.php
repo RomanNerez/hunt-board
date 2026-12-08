@@ -9,6 +9,7 @@ use App\Containers\AppSection\Resume\Enums\ResumeEmploymentType;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Enums\ResumeLanguageLevel;
 use App\Containers\AppSection\Resume\Enums\ResumeLocale;
+use App\Containers\AppSection\Resume\Exceptions\ResumeLocked;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\ResumeEducation;
 use App\Containers\AppSection\Resume\Models\ResumeExperience;
@@ -196,6 +197,33 @@ final class ResumeJsonActionsTest extends UnitTestCase
 
         $this->assertDatabaseCount(Resume::class, 0);
         $this->assertDatabaseCount(VacancyResume::class, 0);
+        $this->assertDatabaseCount(Stack::class, 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testVacancyWithSentCopyRejectsCopyFromJson(): void
+    {
+        $vacancy = Vacancy::factory()->createOne();
+        VacancyResume::factory()->sent()->createOne([
+            'vacancy_id' => $vacancy->id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $this->user->id])->id,
+        ]);
+
+        try {
+            app(CreateVacancyResumeFromJsonAction::class)->run($this->user->id, $vacancy->id, $this->encode([
+                'first_name' => 'Роман',
+                'last_name' => 'Нерез',
+                'skills' => [['stack' => ['Symfony']]],
+            ]));
+            $this->fail('Copy was created from JSON for a vacancy with a sent copy.');
+        } catch (ResumeLocked $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $this->assertDatabaseCount(Resume::class, 1);
+        $this->assertDatabaseCount(VacancyResume::class, 1);
         $this->assertDatabaseCount(Stack::class, 0);
     }
 

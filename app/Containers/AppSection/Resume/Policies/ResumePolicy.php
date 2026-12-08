@@ -47,7 +47,7 @@ final class ResumePolicy extends ParentPolicy
      */
     public function update(User $user, Resume $resume): bool
     {
-        return $resume->user_id === $user->id && !$resume->isSent();
+        return $resume->user_id === $user->id && !$resume->isLocked();
     }
 
     /**
@@ -58,7 +58,7 @@ final class ResumePolicy extends ParentPolicy
      */
     public function delete(User $user, Resume $resume): bool
     {
-        return $resume->user_id === $user->id && !$resume->isSent();
+        return $resume->user_id === $user->id && !$resume->isLocked();
     }
 
     /**

@@ -4,6 +4,8 @@ namespace App\Containers\AppSection\Vacancy\Tests\Functional\Filament\Resources\
 
 use App\Containers\AppSection\Company\Models\Company;
 use App\Containers\AppSection\Contact\Models\Contact;
+use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Models\VacancyResume;
 use App\Containers\AppSection\Status\Enums\StatusColor;
 use App\Containers\AppSection\Status\Models\Status;
 use App\Containers\AppSection\User\Models\User;
@@ -12,6 +14,7 @@ use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\Models\VacancyNote;
 use App\Containers\AppSection\Vacancy\Tests\FunctionalTestCase;
+use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Pages\ManageVacancyResumes;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Pages\ViewVacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Schemas\VacancyInfolist;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
@@ -31,6 +34,11 @@ final class ViewVacancyTest extends FunctionalTestCase
     private \Closure $undoRepeaterFake;
 
     /**
+     * @var User
+     */
+    private User $user;
+
+    /**
      * @return void
      */
     protected function setUp(): void
@@ -38,7 +46,8 @@ final class ViewVacancyTest extends FunctionalTestCase
         parent::setUp();
 
         $this->undoRepeaterFake = Repeater::fake();
-        $this->actingAs(User::factory()->createOne());
+        $this->user = User::factory()->createOne();
+        $this->actingAs($this->user);
     }
 
     /**
@@ -96,9 +105,9 @@ final class ViewVacancyTest extends FunctionalTestCase
                 'salary_min' => 4000,
                 'salary_max' => 5500,
                 'currency' => Currency::USD,
-                'applied_at' => '2026-11-20',
                 'next_action_at' => '2026-11-25 10:00:00',
             ]);
+        $this->createCopy($vacancy, '2026-11-20');
 
         $page = Livewire::test(ViewVacancy::class, ['record' => $vacancy->id]);
 
@@ -112,6 +121,41 @@ final class ViewVacancyTest extends FunctionalTestCase
             ->assertSeeHtml('target="_blank"')
             ->assertSeeHtml('<p>Ми шукаємо <strong>PHP</strong>-розробника</p><ul><li>Laravel</li></ul>')
             ->assertDontSeeHtml('<script>alert(1)</script>');
+    }
+
+    /**
+     * @return void
+     */
+    public function testAppliedDateFollowsMarkingCopySent(): void
+    {
+        $vacancy = Vacancy::factory()->createOne(['next_action_at' => '2026-11-25 10:00:00']);
+        $copy = $this->createCopy($vacancy);
+
+        Livewire::test(ManageVacancyResumes::class, ['record' => $vacancy->id])
+            ->callAction(TestAction::make('markSent')->table($copy->resume), data: ['sent_at' => '2026-11-20'])
+            ->assertHasNoFormErrors();
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->assertSeeInOrder(['Дата відгуку', '20.11.2026', 'Наступна дія', '25.11.2026 10:00']);
+
+        Livewire::test(ManageVacancyResumes::class, ['record' => $vacancy->id])
+            ->callAction(TestAction::make('unmarkSent')->table($copy->resume));
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->assertSeeInOrder(['Дата відгуку', '—', 'Наступна дія', '25.11.2026 10:00'])
+            ->assertDontSee('20.11.2026');
+    }
+
+    /**
+     * @return void
+     */
+    public function testAppliedDateIgnoresCopiesSentByOtherUsers(): void
+    {
+        $vacancy = Vacancy::factory()->createOne();
+        VacancyResume::factory()->sent()->createOne(['vacancy_id' => $vacancy->id]);
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->assertDontSee('20.11.2026');
     }
 
     /**
@@ -167,17 +211,32 @@ final class ViewVacancyTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testEditFormHasNoAppliedAtField(): void
+    {
+        $vacancy = Vacancy::factory()->createOne();
+
+        Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
+            ->mountAction(TestAction::make('edit'))
+            ->assertFormFieldExists('next_action_at', 'mountedActionSchema0')
+            ->assertFormFieldDoesNotExist('applied_at', 'mountedActionSchema0');
+    }
+
+    /**
+     * @return void
+     */
     public function testEditChangesStatusAndRefreshesOverview(): void
     {
         $applied = Status::factory()->createOne(['name' => 'Applied', 'color' => StatusColor::BLUE]);
         $interview = Status::factory()->createOne(['name' => 'Interview', 'color' => StatusColor::AMBER]);
         $vacancy = Vacancy::factory()->createOne(['title' => 'PHP Developer', 'status_id' => $applied->id]);
+        $this->createCopy($vacancy, '2026-11-20');
 
         Livewire::test(ViewVacancy::class, ['record' => $vacancy->id])
             ->callAction(TestAction::make('edit'), data: ['status_id' => $interview->id])
             ->assertHasNoFormErrors()
             ->assertActionNotMounted(TestAction::make('edit'))
             ->assertNoRedirect()
+            ->assertSee('20.11.2026')
             ->assertSeeHtml(StatusColor::AMBER->renderBadge('Interview')->toHtml())
             ->assertDontSeeHtml(StatusColor::BLUE->renderBadge('Applied')->toHtml());
 
@@ -406,5 +465,20 @@ final class ViewVacancyTest extends FunctionalTestCase
             ->assertNoRedirect();
 
         $this->assertModelExists($vacancy);
+    }
+
+    /**
+     * @param Vacancy $vacancy
+     * @param string|null $sentAt
+     *
+     * @return VacancyResume
+     */
+    private function createCopy(Vacancy $vacancy, string|null $sentAt = null): VacancyResume
+    {
+        return VacancyResume::factory()->createOne([
+            'vacancy_id' => $vacancy->id,
+            'resume_id' => Resume::factory()->application()->createOne(['user_id' => $this->user->id])->id,
+            'sent_at' => $sentAt,
+        ]);
     }
 }

@@ -111,6 +111,7 @@ final class ManageVacancyResumes extends ManageRelatedRecords
     private function createResumeAction(): Action
     {
         return Action::make('createVacancyResume')
+            ->hidden(fn (): bool => $this->vacancyHasOwnSentResume())
             ->label('Створити резюме')
             ->icon(Heroicon::OutlinedPlus)
             ->modalHeading('Створити резюме під вакансію')
@@ -140,6 +141,7 @@ final class ManageVacancyResumes extends ManageRelatedRecords
     private function createResumeFromJsonAction(): Action
     {
         return Action::make('createVacancyResumeFromJson')
+            ->hidden(fn (): bool => $this->vacancyHasOwnSentResume())
             ->label('Створити з JSON')
             ->icon(Heroicon::OutlinedCodeBracket)
             ->color('gray')
@@ -161,6 +163,14 @@ final class ManageVacancyResumes extends ManageRelatedRecords
                     ->success()
                     ->send();
             });
+    }
+
+    /**
+     * @return bool
+     */
+    private function vacancyHasOwnSentResume(): bool
+    {
+        return $this->getOwnerRecord()->hasSentResumeOf((int) Auth::id());
     }
 
     /**

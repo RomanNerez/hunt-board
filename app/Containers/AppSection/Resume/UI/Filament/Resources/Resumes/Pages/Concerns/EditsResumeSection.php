@@ -41,7 +41,7 @@ trait EditsResumeSection
     {
         $record = $this->getRecord();
 
-        return $record instanceof Resume && $record->isSent();
+        return $record instanceof Resume && $record->isLocked();
     }
 
     /**

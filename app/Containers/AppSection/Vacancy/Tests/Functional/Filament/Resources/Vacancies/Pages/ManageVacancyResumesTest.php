@@ -242,6 +242,129 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
     /**
      * @return void
      */
+    public function testCardActionsAreLabelledMenuItems(): void
+    {
+        $this->actingAs($this->user);
+        $copy = $this->copy();
+        $page = $this->resumesPage();
+
+        foreach (['preview', 'copyText', 'copyJson', 'copyPrompt', 'copyJsonPrompt', 'markSent', 'edit', 'delete'] as $name) {
+            $page->assertActionExists(
+                TestAction::make($name)->table($copy),
+                static fn (Action $action): bool => Action::GROUPED_VIEW === $action->getView() && !$action->hasTooltip() && filled($action->getLabel()),
+            );
+        }
+
+        $page->assertSeeHtml('fi-dropdown');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCardClickDoesNotOpenResume(): void
+    {
+        $this->actingAs($this->user);
+        $copy = $this->copy();
+
+        $this->resumesPage()->assertTableActionHidden('open', $copy);
+
+        /** @var ManageVacancyResumes $page */
+        $page = $this->resumesPage()->instance();
+
+        $this->assertNull($page->getTable()->getRecordUrl($copy));
+    }
+
+    /**
+     * @return void
+     */
+    public function testLockedCopiesCanBeOpenedFromMenu(): void
+    {
+        $this->actingAs($this->user);
+        $sent = $this->copy([], '2026-11-20');
+        $sibling = $this->copy();
+
+        $this->resumesPage()
+            ->assertActionVisible(TestAction::make('open')->table($sent))
+            ->assertActionHasUrl(TestAction::make('open')->table($sent), ResumeResource::getUrl('edit', ['record' => $sent]))
+            ->assertActionVisible(TestAction::make('open')->table($sibling))
+            ->assertActionHasUrl(TestAction::make('open')->table($sibling), ResumeResource::getUrl('edit', ['record' => $sibling]));
+    }
+
+    /**
+     * @return void
+     */
+    public function testSiblingOfSentCopyIsLocked(): void
+    {
+        $this->actingAs($this->user);
+        $this->copy([], '2026-11-20');
+        $sibling = $this->copy();
+
+        $this->resumesPage()
+            ->assertActionVisible(TestAction::make('preview')->table($sibling))
+            ->assertActionVisible(TestAction::make('copyText')->table($sibling))
+            ->assertActionVisible(TestAction::make('copyJson')->table($sibling))
+            ->assertActionVisible(TestAction::make('copyPrompt')->table($sibling))
+            ->assertActionVisible(TestAction::make('copyJsonPrompt')->table($sibling))
+            ->assertActionVisible(TestAction::make('open')->table($sibling))
+            ->assertActionHidden(TestAction::make('markSent')->table($sibling))
+            ->assertActionHidden(TestAction::make('unmarkSent')->table($sibling))
+            ->assertActionHidden(TestAction::make('edit')->table($sibling))
+            ->assertActionHidden(TestAction::make('delete')->table($sibling));
+    }
+
+    /**
+     * @return void
+     */
+    public function testUnmarkSentUnlocksSiblings(): void
+    {
+        $this->actingAs($this->user);
+        $sent = $this->copy([], '2026-11-20');
+        $sibling = $this->copy();
+
+        $this->resumesPage()
+            ->callAction(TestAction::make('unmarkSent')->table($sent))
+            ->assertActionVisible(TestAction::make('markSent')->table($sibling))
+            ->assertActionVisible(TestAction::make('edit')->table($sibling))
+            ->assertActionVisible(TestAction::make('delete')->table($sibling))
+            ->assertActionVisible(TestAction::make('markSent')->table($sent));
+    }
+
+    /**
+     * @return void
+     */
+    public function testCopySentByOtherUserDoesNotLockOwnCopies(): void
+    {
+        $this->actingAs($this->user);
+        VacancyResume::factory()->sent()->createOne(['vacancy_id' => $this->vacancy->id]);
+        $own = $this->copy();
+
+        $this->resumesPage()
+            ->assertActionVisible(TestAction::make('markSent')->table($own))
+            ->assertActionVisible(TestAction::make('edit')->table($own))
+            ->assertActionVisible(TestAction::make('delete')->table($own))
+            ->assertActionVisible('createVacancyResume')
+            ->assertActionVisible('createVacancyResumeFromJson');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCreateActionsAreHiddenWhileVacancyHasSentCopy(): void
+    {
+        $this->actingAs($this->user);
+        $sent = $this->copy([], '2026-11-20');
+
+        $this->resumesPage()
+            ->assertActionHidden('createVacancyResume')
+            ->assertActionHidden('createVacancyResumeFromJson')
+            ->callAction(TestAction::make('unmarkSent')->table($sent))
+            ->assertActionVisible('createVacancyResume')
+            ->assertActionVisible('createVacancyResumeFromJson');
+    }
+
+    /**
+     * @return void
+     */
     public function testMarkSentDefaultsToTodayAndStoresDate(): void
     {
         $this->actingAs($this->user);
