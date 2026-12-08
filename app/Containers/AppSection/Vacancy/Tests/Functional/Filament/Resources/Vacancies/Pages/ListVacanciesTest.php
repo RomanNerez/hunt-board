@@ -21,6 +21,7 @@ use App\Containers\AppSection\VacancySource\Models\VacancySource;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -118,15 +119,44 @@ final class ListVacanciesTest extends FunctionalTestCase
      */
     public function testTableShowsAppliedDateFromSentCopy(): void
     {
+        Carbon::setTestNow('2026-11-23 10:00:00');
         $php = Vacancy::factory()->createOne(['title' => 'PHP Developer']);
         $qa = Vacancy::factory()->createOne(['title' => 'QA Engineer']);
         $this->createCopy($php, '2026-11-20');
         $this->createCopy($qa);
 
         Livewire::test(ListVacancies::class)
-            ->assertTableColumnFormattedStateSet('applied_at', '20.11.2026', $php)
+            ->assertTableColumnFormattedStateSet('applied_at', '3 дні тому', $php)
             ->assertTableColumnStateSet('applied_at', null, $qa)
-            ->assertSee('20.11.2026');
+            ->assertSee('20.11.2026 00:00');
+    }
+
+    /**
+     * @return void
+     */
+    public function testTableShowsRelativeAppliedDateWithExactDateTimeTooltip(): void
+    {
+        Carbon::setTestNow('2026-11-23 10:00:00');
+        $php = Vacancy::factory()->createOne(['title' => 'PHP Developer']);
+        $this->createCopy($php, '2026-11-20 09:15:00');
+
+        Livewire::test(ListVacancies::class)
+            ->assertTableColumnFormattedStateSet('applied_at', '3 дні тому', $php)
+            ->assertSee('20.11.2026 09:15');
+    }
+
+    /**
+     * @return void
+     */
+    public function testTableShowsRelativeCreationDateWithExactDateTimeTooltip(): void
+    {
+        Carbon::setTestNow('2026-11-23 10:00:00');
+        $vacancy = Vacancy::factory()->createOne(['created_at' => '2026-11-23 09:55:00']);
+
+        Livewire::test(ListVacancies::class)
+            ->toggleAllTableColumns()
+            ->assertTableColumnFormattedStateSet('created_at', '5 хвилин тому', $vacancy)
+            ->assertSee('23.11.2026 09:55');
     }
 
     /**

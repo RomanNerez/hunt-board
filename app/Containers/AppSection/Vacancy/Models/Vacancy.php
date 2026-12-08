@@ -77,7 +77,7 @@ final class Vacancy extends ParentModel
         'currency' => Currency::class,
         'salary_min' => 'integer',
         'salary_max' => 'integer',
-        'applied_at' => 'date',
+        'applied_at' => 'datetime',
         'next_action_at' => 'datetime',
     ];
 

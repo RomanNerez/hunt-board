@@ -2,9 +2,11 @@
 
 namespace App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Tables;
 
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables\ResumesTable;
 use App\Containers\AppSection\Vacancy\Enums\WorkFormat;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\VacancyResource;
+use Carbon\CarbonInterface;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -45,12 +47,14 @@ final class VacanciesTable
                     ->placeholder('—'),
                 TextColumn::make('applied_at')
                     ->label('Дата відгуку')
-                    ->date('d.m.Y')
+                    ->formatStateUsing(static fn (CarbonInterface $state): string => ResumesTable::dateForHumans($state))
+                    ->tooltip(static fn (CarbonInterface|null $state): string|null => $state?->format('d.m.Y H:i'))
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('created_at')
                     ->label('Створено')
-                    ->dateTime('d.m.Y H:i')
+                    ->formatStateUsing(static fn (CarbonInterface $state): string => ResumesTable::dateForHumans($state))
+                    ->tooltip(static fn (CarbonInterface|null $state): string|null => $state?->format('d.m.Y H:i'))
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
