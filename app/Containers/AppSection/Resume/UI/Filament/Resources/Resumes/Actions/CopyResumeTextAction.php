@@ -31,7 +31,17 @@ final class CopyResumeTextAction
      */
     public static function clipboardHandler(string $text): string
     {
-        return 'window.navigator.clipboard.writeText(' . Js::from($text) . ')'
+        return self::clipboardExpressionHandler(Js::from($text)->toHtml());
+    }
+
+    /**
+     * @param string $textExpression
+     *
+     * @return string
+     */
+    public static function clipboardExpressionHandler(string $textExpression): string
+    {
+        return 'window.navigator.clipboard.writeText(' . $textExpression . ')'
             . '.then(() => new FilamentNotification().title(' . Js::from('Скопійовано') . ').success().send())'
             . '.catch(() => new FilamentNotification().title(' . Js::from('Не вдалося скопіювати') . ').body(' . Js::from('Браузер заборонив доступ до буфера обміну.') . ').danger().send())';
     }

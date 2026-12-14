@@ -6,6 +6,7 @@ use App\Containers\AppSection\Resume\Enums\ResumeEmploymentType;
 use App\Containers\AppSection\Resume\Enums\ResumeLanguageLevel;
 use App\Containers\AppSection\Resume\Enums\ResumeLocale;
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\Support\PromptEnumValues;
 use App\Containers\AppSection\Resume\Support\VacancyPromptText;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Ship\Parents\Tasks\Task as ParentTask;
@@ -38,19 +39,9 @@ final class BuildVacancyResumeJsonPromptTask extends ParentTask
         return trim(view(self::VIEW, [
             'vacancyText' => VacancyPromptText::from($vacancy),
             'resumeJson' => $this->buildResumeJsonTask->encode($resume),
-            'locales' => $this->values(ResumeLocale::cases()),
-            'employmentTypes' => $this->values(ResumeEmploymentType::cases()),
-            'levels' => $this->values(ResumeLanguageLevel::cases()),
+            'locales' => PromptEnumValues::from(ResumeLocale::cases()),
+            'employmentTypes' => PromptEnumValues::from(ResumeEmploymentType::cases()),
+            'levels' => PromptEnumValues::from(ResumeLanguageLevel::cases()),
         ])->render());
-    }
-
-    /**
-     * @param list<\BackedEnum> $cases
-     *
-     * @return string
-     */
-    private function values(array $cases): string
-    {
-        return implode(', ', array_map(static fn (\BackedEnum $case): string => '"' . $case->value . '"', $cases));
     }
 }

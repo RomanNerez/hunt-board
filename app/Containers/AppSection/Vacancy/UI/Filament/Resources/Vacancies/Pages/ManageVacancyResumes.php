@@ -6,6 +6,7 @@ use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeAction;
 use App\Containers\AppSection\Resume\Actions\CreateVacancyResumeFromJsonAction;
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
 use App\Containers\AppSection\Resume\Models\Resume;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyCareerReferencePromptAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Schemas\ResumeJsonEditor;
 use App\Containers\AppSection\Vacancy\Models\Vacancy;
 use App\Containers\AppSection\Vacancy\UI\Filament\Resources\Vacancies\Tables\VacancyResumesTable;
@@ -100,6 +101,8 @@ final class ManageVacancyResumes extends ManageRelatedRecords
     protected function getHeaderActions(): array
     {
         return [
+            CopyCareerReferencePromptAction::make($this->getOwnerRecord())
+                ->hidden(fn (): bool => $this->vacancyHasOwnSentResume()),
             $this->createResumeFromJsonAction(),
             $this->createResumeAction(),
         ];

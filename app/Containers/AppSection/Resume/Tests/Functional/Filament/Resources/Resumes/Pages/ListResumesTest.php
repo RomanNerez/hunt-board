@@ -2,10 +2,14 @@
 
 namespace App\Containers\AppSection\Resume\Tests\Functional\Filament\Resources\Resumes\Pages;
 
+use App\Containers\AppSection\Resume\Enums\ResumeLocale;
+use App\Containers\AppSection\Resume\Models\CareerReference;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\Resume\Tasks\BuildCareerReferencePromptTask;
 use App\Containers\AppSection\Resume\Tasks\BuildResumeJsonTask;
 use App\Containers\AppSection\Resume\Tests\FunctionalTestCase;
+use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Actions\CopyCareerReferencePromptAction;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Pages\ListResumes;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\Tables\ResumesTable;
@@ -19,6 +23,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(ListResumes::class)]
 #[CoversClass(ResumesTable::class)]
+#[CoversClass(CopyCareerReferencePromptAction::class)]
 final class ListResumesTest extends FunctionalTestCase
 {
     /**
@@ -208,5 +213,53 @@ final class ListResumesTest extends FunctionalTestCase
             ->assertCanSeeTableRecords([$master])
             ->assertCanNotSeeTableRecords([$copy])
             ->assertCountTableRecords(1);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptIsDisabledWithoutReference(): void
+    {
+        Livewire::test(ListResumes::class)
+            ->assertActionVisible('copyCareerReferencePrompt')
+            ->assertActionDisabled('copyCareerReferencePrompt')
+            ->assertActionExists('copyCareerReferencePrompt', static fn (Action $action): bool => 'Спершу заповніть довідник досвіду' === $action->getTooltip());
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptIsDisabledForWhitespaceReference(): void
+    {
+        CareerReference::factory()->createOne(['user_id' => $this->user->id, 'content' => " \n\t\n "]);
+
+        Livewire::test(ListResumes::class)
+            ->assertActionDisabled('copyCareerReferencePrompt');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptModalEmbedsPromptsForEveryLocale(): void
+    {
+        CareerReference::factory()->createOne(['user_id' => $this->user->id, 'content' => '# Acme']);
+        CareerReference::factory()->createOne(['content' => '# Globex']);
+        $prompts = [
+            'en' => app(BuildCareerReferencePromptTask::class)->run($this->user->id, ResumeLocale::English),
+            'uk' => app(BuildCareerReferencePromptTask::class)->run($this->user->id, ResumeLocale::Ukrainian),
+        ];
+
+        $this->assertStringContainsString('"locale": "en"', $prompts['en']);
+        $this->assertStringContainsString('"locale": "uk"', $prompts['uk']);
+        $this->assertStringEndsWith('# Acme', $prompts['en']);
+
+        Livewire::test(ListResumes::class)
+            ->assertActionEnabled('copyCareerReferencePrompt')
+            ->assertActionExists('copyCareerReferencePrompt', static fn (Action $action): bool => null === $action->getTooltip())
+            ->mountAction('copyCareerReferencePrompt')
+            ->assertMountedActionModalSeeHtml(Js::from($prompts)->toHtml())
+            ->assertMountedActionModalSeeHtml('locale: ' . Js::from('en')->toHtml())
+            ->assertMountedActionModalSeeHtml('navigator.clipboard.writeText(prompts[locale])')
+            ->assertMountedActionModalSee(['Мова резюме', 'English', 'Українська', 'Скопіювати промт']);
     }
 }

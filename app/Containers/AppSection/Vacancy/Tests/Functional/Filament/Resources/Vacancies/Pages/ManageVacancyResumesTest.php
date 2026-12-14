@@ -3,8 +3,11 @@
 namespace App\Containers\AppSection\Vacancy\Tests\Functional\Filament\Resources\Vacancies\Pages;
 
 use App\Containers\AppSection\Resume\Enums\ResumeKind;
+use App\Containers\AppSection\Resume\Enums\ResumeLocale;
+use App\Containers\AppSection\Resume\Models\CareerReference;
 use App\Containers\AppSection\Resume\Models\Resume;
 use App\Containers\AppSection\Resume\Models\VacancyResume;
+use App\Containers\AppSection\Resume\Tasks\BuildCareerReferencePromptTask;
 use App\Containers\AppSection\Resume\Tasks\BuildResumeJsonTask;
 use App\Containers\AppSection\Resume\UI\Filament\Resources\Resumes\ResumeResource;
 use App\Containers\AppSection\User\Models\User;
@@ -572,6 +575,60 @@ final class ManageVacancyResumesTest extends FunctionalTestCase
 
         $this->assertDatabaseCount('vacancy_resume', 0);
         $this->assertDatabaseCount(Resume::class, 0);
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptModalEmbedsVacancyPrompts(): void
+    {
+        $this->actingAs($this->user);
+        $this->vacancy->company->update(['name' => 'Acme']);
+        $this->vacancy->update(['description' => '<p>Потрібен досвід з <strong>Laravel</strong></p>']);
+        CareerReference::factory()->createOne(['user_id' => $this->user->id, 'content' => '## Project Equally']);
+        $prompts = [
+            'en' => app(BuildCareerReferencePromptTask::class)->run($this->user->id, ResumeLocale::English, $this->vacancy),
+            'uk' => app(BuildCareerReferencePromptTask::class)->run($this->user->id, ResumeLocale::Ukrainian, $this->vacancy),
+        ];
+
+        $this->assertStringContainsString("Посада: PHP Developer\nКомпанія: Acme\n\nПотрібен досвід з Laravel", $prompts['en']);
+        $this->assertStringContainsString('## Project Equally', $prompts['en']);
+        $this->assertStringContainsString('"locale": "uk"', $prompts['uk']);
+
+        $this->resumesPage()
+            ->assertActionEnabled('copyCareerReferencePrompt')
+            ->mountAction('copyCareerReferencePrompt')
+            ->assertMountedActionModalSeeHtml(Js::from($prompts)->toHtml())
+            ->assertMountedActionModalSee('Скопіювати промт');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptIsDisabledForWhitespaceReference(): void
+    {
+        $this->actingAs($this->user);
+        CareerReference::factory()->createOne(['user_id' => $this->user->id, 'content' => "  \n\n  "]);
+
+        $this->resumesPage()
+            ->assertActionVisible('copyCareerReferencePrompt')
+            ->assertActionDisabled('copyCareerReferencePrompt');
+    }
+
+    /**
+     * @return void
+     */
+    public function testCareerReferencePromptIsHiddenWhileVacancyHasSentCopy(): void
+    {
+        $this->actingAs($this->user);
+        CareerReference::factory()->createOne(['user_id' => $this->user->id, 'content' => '# Acme']);
+        $sent = $this->copy([], '2026-11-20');
+
+        $this->resumesPage()
+            ->assertActionHidden('copyCareerReferencePrompt')
+            ->callAction(TestAction::make('unmarkSent')->table($sent))
+            ->assertActionVisible('copyCareerReferencePrompt')
+            ->assertActionEnabled('copyCareerReferencePrompt');
     }
 
     /**

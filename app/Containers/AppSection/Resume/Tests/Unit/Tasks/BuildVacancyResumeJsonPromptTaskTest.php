@@ -61,6 +61,23 @@ final class BuildVacancyResumeJsonPromptTaskTest extends UnitTestCase
     }
 
     /**
+     * @return void
+     */
+    public function testPromptMatchesReferenceText(): void
+    {
+        $resume = Resume::factory()->createOne([
+            'first_name' => 'Roman',
+            'last_name' => 'Nerez',
+            'headline' => 'PHP Developer',
+            'summary' => '<p>Laravel</p>',
+        ]);
+
+        $prompt = app(BuildVacancyResumeJsonPromptTask::class)->run($this->vacancy(), $resume);
+
+        $this->assertStringEqualsFile(__DIR__ . '/Fixtures/vacancy-resume-json-prompt.txt', $prompt . "\n");
+    }
+
+    /**
      * @return Vacancy
      */
     private function vacancy(): Vacancy

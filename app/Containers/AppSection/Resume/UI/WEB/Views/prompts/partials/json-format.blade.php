@@ -1,0 +1,17 @@
+ФОРМАТ JSON:
+- locale — {!! $localeRule !!}
+- first_name, last_name — імʼя та прізвище, обовʼязкові.
+- headline — заголовок резюме (посада), до 255 символів, або null.
+- summary — короткий опис, HTML-рядок або null.
+- links — посилання: icon ({!! $iconRule !!}), label, url (починається з http://, https://, mailto: або tel:), is_visible.
+- skills — групи навичок: category (назва групи або null), stack (масив назв технологій, щонайменше одна), is_visible.
+- experiences — досвід роботи: company, company_url (http:// або https:// чи null), position, location, employment_type ({!! $employmentTypes !!} або null), start_date (обовʼязкова), end_date (null для поточної роботи), is_visible, projects.
+- experiences[].projects — проєкти: name, role, description (HTML-рядок або null), stack (масив назв технологій), is_visible.
+- educations — освіта: institution, institution_url, degree, field_of_study, location, start_date, end_date, description (HTML-рядок або null), is_visible.
+- languages — мови: language, level ({!! $levels !!} або null), level_label, is_visible. Кожна мова лише один раз.
+- Дати подавай у форматі РРРР-ММ (наприклад, 2022-03); дата завершення не може бути раніше за дату початку.
+- HTML у summary та description: лише теги <p>, <strong>, <em>, <a href="...">, <ul>, <ol>, <li>.
+- Технології в stack подавай назвами (наприклад, "PHP", "Laravel"), а не ідентифікаторами.
+- Порядок елементів у кожному масиві — це порядок у резюме.
+- is_visible: false приховує елемент у резюме.{!! isset($visibilityRule) ? ' ' . $visibilityRule : '' !!}
+- Не додавай інших полів.
